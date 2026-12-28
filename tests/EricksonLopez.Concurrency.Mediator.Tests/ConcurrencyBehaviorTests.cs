@@ -264,4 +264,97 @@ public sealed class ConcurrencyBehaviorTests
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
+
+    [Fact]
+    public async Task Handle_NullRequestAndConfiguredOptions_ShouldEnforceGuardsAndRespectOptions()
+    {
+        Action nullOpts = () => _ = new ConcurrencyBehavior<ConcurrencyAwareCommand, string>(null!);
+        nullOpts.Should().Throw<ArgumentNullException>().WithParameterName("options");
+
+        var behavior = new ConcurrencyBehavior<ConcurrencyAwareCommand, string>();
+        Func<Task> nullReq = async () => await behavior.Handle(null!, new MockNext("x"), CancellationToken.None);
+        await nullReq.Should().ThrowAsync<ArgumentNullException>().WithParameterName("request");
+
+        var disabledBehavior = new ConcurrencyBehavior<ConcurrencyAwareCommand, string>(
+            new EricksonLopez.Concurrency.DependencyInjection.ConcurrencyOptions { EnableDiagnostics = false });
+        string disabledRes = await disabledBehavior.Handle(
+            new ConcurrencyAwareCommand("c1", ExpectedVersion.Specific(1)),
+            new MockNext("Bypassed"),
+            CancellationToken.None);
+        disabledRes.Should().Be("Bypassed");
+
+        var activities = new List<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == ConcurrencyDiagnostics.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                if (activity.OperationName == "concurrency.mediator.handle")
+                {
+                    activities.Add(activity);
+                }
+            }
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var noDetailedTagsBehavior = new ConcurrencyBehavior<ConcurrencyAwareCommand, string>(
+            new EricksonLopez.Concurrency.DependencyInjection.ConcurrencyOptions { RecordDetailedActivityTags = false });
+        await noDetailedTagsBehavior.Handle(
+            new ConcurrencyAwareCommand("c1", ExpectedVersion.Specific(2), new StubToken("tok")),
+            new MockNext("Ok"),
+            CancellationToken.None);
+
+        activities.Should().Contain(a => a.GetTagItem("concurrency.expected_version") == null && a.GetTagItem("concurrency.expected_token") == null);
+
+        double recordedFailedDuration = -1;
+        using var meterListener = new MeterListener();
+        meterListener.InstrumentPublished = (inst, l) =>
+        {
+            if (inst.Meter.Name == ConcurrencyDiagnostics.SourceName && inst.Name == "concurrency.duration")
+            {
+                l.EnableMeasurementEvents(inst);
+            }
+        };
+        meterListener.SetMeasurementEventCallback<double>((_, measurement, _, _) => recordedFailedDuration = measurement);
+        meterListener.Start();
+
+        Func<Task> genericErr = async () => await noDetailedTagsBehavior.Handle(
+            new ConcurrencyAwareCommand("c1", ExpectedVersion.Specific(2)),
+            new FailingNext(new InvalidOperationException("Boom")),
+            CancellationToken.None);
+        await genericErr.Should().ThrowAsync<InvalidOperationException>();
+        activities.Should().Contain(a => a.Status == ActivityStatusCode.Error && a.StatusDescription == "Boom");
+        recordedFailedDuration.Should().BeGreaterThanOrEqualTo(0);
+
+        // Pre-populated ConcurrencyException(conflict) must not double-count ConflictsCounter
+        long duplicateConflicts = 0;
+        using var conflictListener = new MeterListener();
+        conflictListener.InstrumentPublished = (inst, l) =>
+        {
+            if (inst.Meter.Name == ConcurrencyDiagnostics.SourceName && inst.Name == "concurrency.conflicts")
+            {
+                l.EnableMeasurementEvents(inst);
+            }
+        };
+        conflictListener.SetMeasurementEventCallback<long>((_, measurement, tags, _) =>
+        {
+            foreach (var t in tags)
+            {
+                if (t.Key == "concurrency.request" && t.Value?.ToString() == nameof(ConcurrencyAwareCommand))
+                {
+                    duplicateConflicts += measurement;
+                }
+            }
+        });
+        conflictListener.Start();
+
+        var existingConflict = ConcurrencyConflict.VersionMismatch("c1", "Customer", ExpectedVersion.Specific(2), ActualVersion.From(3));
+        Func<Task> preRecordedErr = async () => await behavior.Handle(
+            new ConcurrencyAwareCommand("c1", ExpectedVersion.Specific(2)),
+            new FailingNext(new ConcurrencyException(existingConflict)),
+            CancellationToken.None);
+        await preRecordedErr.Should().ThrowAsync<ConcurrencyException>();
+        duplicateConflicts.Should().Be(0);
+    }
 }

@@ -50,8 +50,9 @@ public readonly record struct XminConcurrencyToken : IConcurrencyToken, ICompara
     /// </summary>
     /// <param name="value">The string representation of the unsigned 32-bit integer.</param>
     /// <returns>A new <see cref="XminConcurrencyToken"/> instance.</returns>
-    /// <exception cref="ArgumentException"><paramref name="value"/> is <see langword="null"/> or whitespace</exception>
-    /// <exception cref="FormatException"><paramref name="value"/> is not in a valid numeric format</exception>
+    /// <exception cref="ArgumentException"><paramref name="value"/> is <see langword="null"/> or whitespace.</exception>
+    /// <exception cref="FormatException"><paramref name="value"/> is not in a valid numeric format.</exception>
+    /// <exception cref="OverflowException"><paramref name="value"/> represents a value outside the range of <see cref="uint"/>.</exception>
     public static XminConcurrencyToken Parse(string value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
@@ -79,7 +80,7 @@ public readonly record struct XminConcurrencyToken : IConcurrencyToken, ICompara
     public int CompareTo(XminConcurrencyToken other) => Xmin.CompareTo(other.Xmin);
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="XminConcurrencyToken"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="XminConcurrencyToken"/>.</exception>
     public int CompareTo(object? obj)
     {
         if (obj is null)

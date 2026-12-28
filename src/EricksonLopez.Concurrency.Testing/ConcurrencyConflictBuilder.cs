@@ -27,7 +27,7 @@ public sealed class ConcurrencyConflictBuilder
     /// </summary>
     /// <param name="entityId">The unique identifier of the entity.</param>
     /// <returns>This builder instance for method chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="entityId"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="entityId"/> is <see langword="null"/>.</exception>
     public ConcurrencyConflictBuilder WithEntityId(string entityId)
     {
         _entityId = entityId ?? throw new ArgumentNullException(nameof(entityId));
@@ -39,7 +39,7 @@ public sealed class ConcurrencyConflictBuilder
     /// </summary>
     /// <param name="entityType">The type name of the entity.</param>
     /// <returns>This builder instance for method chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="entityType"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="entityType"/> is <see langword="null"/>.</exception>
     public ConcurrencyConflictBuilder WithEntityType(string entityType)
     {
         _entityType = entityType ?? throw new ArgumentNullException(nameof(entityType));
@@ -47,10 +47,10 @@ public sealed class ConcurrencyConflictBuilder
     }
 
     /// <summary>
-    /// Sets the conflict category discriminator.
+    /// Assigns the <see cref="ConcurrencyConflictType"/> discriminator classifying the cause of the conflict.
     /// </summary>
-    /// <param name="conflictType">The conflict category.</param>
-    /// <returns>This builder instance for method chaining.</returns>
+    /// <param name="conflictType">Conflict category (e.g., version mismatch, missing entity, or timeout).</param>
+    /// <returns>This <see cref="ConcurrencyConflictBuilder"/> instance for fluent chaining.</returns>
     public ConcurrencyConflictBuilder WithConflictType(ConcurrencyConflictType conflictType)
     {
         _conflictType = conflictType;
@@ -58,10 +58,10 @@ public sealed class ConcurrencyConflictBuilder
     }
 
     /// <summary>
-    /// Sets the retryability classification.
+    /// Assigns the retryability severity guiding caller recovery decisions.
     /// </summary>
-    /// <param name="classification">The classification severity.</param>
-    /// <returns>This builder instance for method chaining.</returns>
+    /// <param name="classification">Transient, permanent, or unknown severity classification.</param>
+    /// <returns>This <see cref="ConcurrencyConflictBuilder"/> instance for fluent chaining.</returns>
     public ConcurrencyConflictBuilder WithClassification(ConcurrencyConflictClassification classification)
     {
         _classification = classification;
@@ -69,11 +69,11 @@ public sealed class ConcurrencyConflictBuilder
     }
 
     /// <summary>
-    /// Sets the operation name.
+    /// Assigns the logical operation name active when the conflict occurred.
     /// </summary>
-    /// <param name="operation">The operation name.</param>
-    /// <returns>This builder instance for method chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="operation"/> is <see langword="null"/></exception>
+    /// <param name="operation">Non-null logical operation or command name.</param>
+    /// <returns>This <see cref="ConcurrencyConflictBuilder"/> instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="operation"/> is <see langword="null"/>.</exception>
     public ConcurrencyConflictBuilder WithOperation(string operation)
     {
         _operation = operation ?? throw new ArgumentNullException(nameof(operation));
@@ -81,11 +81,11 @@ public sealed class ConcurrencyConflictBuilder
     }
 
     /// <summary>
-    /// Sets the conflict descriptive message.
+    /// Assigns the diagnostic error message surfaced in logs and <see cref="ConcurrencyException"/> payloads.
     /// </summary>
-    /// <param name="message">The human-readable message.</param>
-    /// <returns>This builder instance for method chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="message"/> is <see langword="null"/></exception>
+    /// <param name="message">Non-null diagnostic description of the conflict.</param>
+    /// <returns>This <see cref="ConcurrencyConflictBuilder"/> instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="message"/> is <see langword="null"/>.</exception>
     public ConcurrencyConflictBuilder WithMessage(string message)
     {
         _message = message ?? throw new ArgumentNullException(nameof(message));
@@ -93,11 +93,11 @@ public sealed class ConcurrencyConflictBuilder
     }
 
     /// <summary>
-    /// Sets the expected and actual numeric version constraints.
+    /// Records the expected precondition version and observed store version on the conflict descriptor.
     /// </summary>
-    /// <param name="expected">The expected version.</param>
-    /// <param name="actual">The actual current version.</param>
-    /// <returns>This builder instance for method chaining.</returns>
+    /// <param name="expected">Version precondition asserted by the caller.</param>
+    /// <param name="actual">Actual version observed during conflict detection.</param>
+    /// <returns>This <see cref="ConcurrencyConflictBuilder"/> instance for fluent chaining.</returns>
     public ConcurrencyConflictBuilder WithVersions(ExpectedVersion expected, ActualVersion actual)
     {
         _expectedVersion = expected;
@@ -106,11 +106,11 @@ public sealed class ConcurrencyConflictBuilder
     }
 
     /// <summary>
-    /// Sets the expected and actual concurrency tokens.
+    /// Records the expected and observed opaque <see cref="IConcurrencyToken"/> values on the conflict descriptor.
     /// </summary>
-    /// <param name="expected">The expected token.</param>
-    /// <param name="actual">The actual current token.</param>
-    /// <returns>This builder instance for method chaining.</returns>
+    /// <param name="expected">Concurrency token asserted by the caller.</param>
+    /// <param name="actual">Actual concurrency token observed at the store.</param>
+    /// <returns>This <see cref="ConcurrencyConflictBuilder"/> instance for fluent chaining.</returns>
     public ConcurrencyConflictBuilder WithTokens(IConcurrencyToken expected, IConcurrencyToken actual)
     {
         _expectedToken = expected;
@@ -119,14 +119,15 @@ public sealed class ConcurrencyConflictBuilder
     }
 
     /// <summary>
-    /// Adds a diagnostic metadata entry to the conflict.
+    /// Inserts or overwrites a diagnostic metadata key-value pair on the conflict descriptor.
     /// </summary>
-    /// <param name="key">The metadata key.</param>
-    /// <param name="value">The metadata value.</param>
-    /// <returns>This builder instance for method chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/></exception>
+    /// <param name="key">Non-null diagnostic metadata key.</param>
+    /// <param name="value">Non-null diagnostic metadata value.</param>
+    /// <returns>This <see cref="ConcurrencyConflictBuilder"/> instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> or <paramref name="value"/> is <see langword="null"/>.</exception>
     public ConcurrencyConflictBuilder WithMetadata(string key, string value)
     {
+        ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(value);
         _metadata[key] = value;
         return this;
@@ -157,7 +158,7 @@ public sealed class ConcurrencyConflictBuilder
     /// </summary>
     /// <param name="builder">The builder instance to convert.</param>
     /// <returns>The built <see cref="ConcurrencyConflict"/> instance.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
     public static implicit operator ConcurrencyConflict(ConcurrencyConflictBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

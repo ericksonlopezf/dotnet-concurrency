@@ -6,7 +6,9 @@ namespace EricksonLopez.Concurrency.Abstractions;
 /// Represents the result of an atomic or optimistic Compare-And-Swap (CAS) state transition.
 /// </summary>
 /// <remarks>
-/// This struct indicates either success with a mutated entity and version, or conflict with a populated conflict descriptor.
+/// Indicates either success with a mutated entity and version, or conflict with a populated conflict descriptor.
+/// An uninitialized <see langword="default"/>(<see cref="CasResult{TEntity}"/>) value has <see cref="IsInitialized"/>,
+/// <see cref="IsSuccess"/>, and <see cref="IsConflict"/> all equal to <see langword="false"/>; always construct instances via <see cref="CasResult"/>.
 /// </remarks>
 /// <typeparam name="TEntity">The type of the target entity or aggregate root.</typeparam>
 public readonly record struct CasResult<TEntity>

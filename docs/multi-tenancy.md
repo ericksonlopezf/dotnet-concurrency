@@ -40,8 +40,20 @@ string sql = OptimisticUpdateBuilder.BuildVersionedUpdate(
 
 ---
 
-## 3. PostgreSQL Row-Level Security (RLS) Compatibility
+## 3. In-Memory `ExecuteCasAsync` Multi-Tenant Key Encoding
 
-When using PostgreSQL RLS (`SET LOCAL app.current_tenant_id = @TenantId`):
-- `EricksonLopez.Concurrency.Dapper` statements inherit the active RLS policy.
-- An attempt by Tenant A to update a record belonging to Tenant B yields 0 rows affected, producing a safe `ConcurrencyConflict.VersionMismatch` or `StateDeleted` without leaking existence or sensitive data across tenant boundaries.
+When using `IConcurrencyController.ExecuteCasAsync` in a multi-tenant process, never pass a raw local `entityId` (which causes cross-tenant lock contention) or a naive delimiter concatenation such as `$"{tenantId}_{entityId}"` (where `("org_a", "1")` and `("org", "a_1")` collide). Use length-prefixed canonical keys:
+
+```csharp
+string compositeEntityKey = string.Create(
+    CultureInfo.InvariantCulture,
+    $"{tenantId.Length}:{tenantId}:{invoiceId}");
+```
+
+---
+
+## 4. PostgreSQL Row-Level Security (RLS) Compatibility
+
+When enforcing PostgreSQL RLS inside an explicit transaction (`SELECT set_config('app.current_tenant_id', @TenantId, true)` on a `NOSUPERUSER NOBYPASSRLS` role; note PostgreSQL `SET LOCAL` does not accept bind parameters directly):
+- `EricksonLopez.Concurrency.Dapper` statements inherit the active transaction-scoped RLS policy.
+- An attempt by Tenant A to update a record belonging to Tenant B yields `0` rows affected, producing `ConcurrencyConflict.VersionMismatch` with `ActualVersion = null` without leaking whether the row exists in another tenant.

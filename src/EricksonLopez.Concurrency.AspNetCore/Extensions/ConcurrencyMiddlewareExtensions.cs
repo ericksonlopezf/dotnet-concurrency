@@ -16,7 +16,7 @@ public static class ConcurrencyMiddlewareExtensions
     /// </summary>
     /// <param name="app">The application builder.</param>
     /// <returns>The application builder instance for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="app"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="app"/> is <see langword="null"/>.</exception>
     public static IApplicationBuilder UseConcurrencyConflictHandling(this IApplicationBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);

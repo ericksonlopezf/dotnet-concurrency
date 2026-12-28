@@ -7,12 +7,12 @@ namespace EricksonLopez.Concurrency.Abstractions;
 /// </summary>
 public enum ConflictResolutionStrategy : byte
 {
-    /// <summary>Reject the update and return a conflict failure to the caller (default).</summary>
+    /// <summary>Specifies rejecting the update and returning a conflict failure to the caller (default).</summary>
     Reject = 0,
-    /// <summary>Explicitly overwrite storage with the latest in-memory state (explicit Last-Write-Wins; not recommended by default).</summary>
+    /// <summary>Specifies explicitly overwriting storage with the latest in-memory state (Last-Write-Wins; not recommended by default).</summary>
     LastWriteWinsExplicit = 1,
-    /// <summary>Execute a domain-specific merge reconciling both states without losing business invariant consistency.</summary>
+    /// <summary>Specifies executing a domain-specific merge reconciling both states without losing business invariant consistency.</summary>
     MergeDomainSpecific = 2,
-    /// <summary>Reload the latest state from storage, re-apply the domain mutation, and retry.</summary>
+    /// <summary>Specifies reloading the latest state from storage, re-applying the domain mutation, and retrying.</summary>
     RefreshAndRetry = 3
 }

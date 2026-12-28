@@ -2,7 +2,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>EricksonLopez.Concurrency.IntegrationTests</RootNamespace>
     <AssemblyName>EricksonLopez.Concurrency.IntegrationTests</AssemblyName>
     <IsPackable>false</IsPackable>
@@ -12,12 +12,23 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.Abstractions\EricksonLopez.Concurrency.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Concurrency\EricksonLopez.Concurrency.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.AspNetCore\EricksonLopez.Concurrency.AspNetCore.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.Result\EricksonLopez.Concurrency.Result.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.Dapper\EricksonLopez.Concurrency.Dapper.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.PostgreSql\EricksonLopez.Concurrency.PostgreSql.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.SqlServer\EricksonLopez.Concurrency.SqlServer.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.MySql\EricksonLopez.Concurrency.MySql.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.MariaDb\EricksonLopez.Concurrency.MariaDb.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.Oracle\EricksonLopez.Concurrency.Oracle.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.Sqlite\EricksonLopez.Concurrency.Sqlite.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.Mediator\EricksonLopez.Concurrency.Mediator.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.Concurrency.Testing\EricksonLopez.Concurrency.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,7 +41,6 @@
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Dapper" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
 
   <ItemGroup>

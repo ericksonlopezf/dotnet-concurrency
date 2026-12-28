@@ -3,7 +3,7 @@
 
   <PropertyGroup>
     <Description>PostgreSQL-specific concurrency error classifier, xmin concurrency tokens, and row-level locking utilities for the EricksonLopez.Concurrency framework.</Description>
-    <PackageTags>$(CommonPackageTags);postgresql;postgres;npgsql;xmin;sql;database;deadlock;row-locking;pessimistic-locking;error-classifier</PackageTags>
+    <PackageTags>$(CommonPackageTags);postgresql;npgsql;xmin;sql;database;deadlock;row-locking;pessimistic-locking;error-classifier</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

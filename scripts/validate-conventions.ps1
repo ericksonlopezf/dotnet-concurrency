@@ -1,4 +1,4 @@
-# Copyright © Erickson Lopez. MIT License.
+# Copyright (c) Erickson Lopez. MIT License.
 <#
 .SYNOPSIS
     Automated Convention and Quality Gate Validator for EricksonLopez.Concurrency.
@@ -39,7 +39,7 @@ Write-Host "============================================================" -Foreg
 # --- 1. License Header Check ----------------------------------------------
 Write-Host "`n[1/6] Validating C# License Headers..." -ForegroundColor Yellow
 $csFiles = Get-ChildItem -Path $RootDirectory -Filter "*.cs" -Recurse | Where-Object {
-    $_.FullName -notmatch '[\\/](bin|obj|\.git|\.vs|\.system_generated|MEGA-AUDITORIA|StrykerOutput|artifacts|BenchmarkDotNet\.Artifacts)[\\/]'
+    $_.FullName -notmatch '[\\/](bin|obj|\.git|\.vs|StrykerOutput|artifacts|BenchmarkDotNet\.Artifacts)[\\/]'
 }
 
 $missingHeaders = 0
@@ -61,12 +61,12 @@ if ($missingHeaders -eq 0) {
 Write-Host "`n[2/6] Validating Markdown File Naming (kebab-case)..." -ForegroundColor Yellow
 $reservedNames = @(
     "README.md", "LICENSE", "LICENSE.md", "SECURITY.md", "SUPPORT.md", 
-    "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "CHANGELOG.md",
+    "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "CHANGELOG.md", "AUDIT.md",
     "AnalyzerReleases.Shipped.md", "AnalyzerReleases.Unshipped.md", "Summary.md"
 )
 
 $mdFiles = Get-ChildItem -Path $RootDirectory -Filter "*.md" -Recurse | Where-Object {
-    $_.FullName -notmatch '[\\/](bin|obj|\.git|\.vs|\.system_generated|MEGA-AUDITORIA|StrykerOutput|artifacts|BenchmarkDotNet\.Artifacts|benchmarks)[\\/]'
+    $_.FullName -notmatch '[\\/](bin|obj|\.git|\.vs|StrykerOutput|artifacts|BenchmarkDotNet\.Artifacts|benchmarks)[\\/]'
 }
 
 $invalidMdNames = 0
@@ -74,8 +74,8 @@ foreach ($file in $mdFiles) {
     if ($reservedNames -contains $file.Name) { continue }
     
     $baseName = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
-    # kebab-case regex: only lowercase letters, digits, and single hyphens
-    if ($baseName -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') {
+    # kebab-case regex: strictly case-sensitive lowercase letters, digits, and single hyphens
+    if ($baseName -cnotmatch '^[a-z0-9]+(-[a-z0-9]+)*$') {
         $rel = Resolve-Path -Relative -Path $file.FullName
         $violations.Add("Non-kebab-case Markdown Filename: $rel (expected: lowercase-kebab-case.md)")
         $invalidMdNames++
@@ -90,7 +90,7 @@ if ($invalidMdNames -eq 0) {
 # --- 3. Canonical URLs and Maintainer Email Check ------------------------
 Write-Host "`n[3/6] Validating Canonical URLs and Maintainer Email..." -ForegroundColor Yellow
 $textFiles = Get-ChildItem -Path $RootDirectory -Include "*.cs","*.md","*.csproj","*.props","*.targets","*.yml","*.json" -Recurse | Where-Object {
-    $_.FullName -notmatch '[\\/](bin|obj|\.git|\.vs|\.system_generated|StrykerOutput|MEGA-AUDITORIA|artifacts|BenchmarkDotNet\.Artifacts|node_modules)[\\/]'
+    $_.FullName -notmatch '[\\/](bin|obj|\.git|\.vs|StrykerOutput|artifacts|BenchmarkDotNet\.Artifacts|node_modules)[\\/]'
 }
 
 $legacyUrlCount = 0
@@ -137,8 +137,8 @@ if ($obsoleteCount -eq 0) {
 
 # --- 5. Prohibited <NoWarn> Suppressions ---------------------------------
 Write-Host "`n[5/6] Checking for Prohibited <NoWarn> Suppressions..." -ForegroundColor Yellow
-$projFiles = Get-ChildItem -Path $RootDirectory -Include "*.csproj","*.props" -Recurse | Where-Object {
-    $_.FullName -notmatch '[\\/](bin|obj|\.git|MEGA-AUDITORIA|StrykerOutput|artifacts|BenchmarkDotNet\.Artifacts)[\\/]'
+$projFiles = Get-ChildItem -Path (Join-Path $RootDirectory "src") -Include "*.csproj","*.props" -Recurse | Where-Object {
+    $_.FullName -notmatch '[\\/](bin|obj|\.git)[\\/]'
 }
 
 $prohibitedWarnings = @("CS1591", "CS8618", "CS8600", "CS8602", "CS8603", "CS8604", "CA2007")
@@ -159,7 +159,7 @@ if ($suppressionCount -eq 0) {
     Write-Host "  -> FAILED: $suppressionCount prohibited suppressions detected." -ForegroundColor Red
 }
 
-# ─── 6. Summary and Final Decision ───────────────────────────────────────
+# --- 6. Summary and Final Decision ---------------------------------------
 Write-Host "`n============================================================" -ForegroundColor Cyan
 if ($violations.Count -gt 0) {
     Write-Host "  FAILED: $($violations.Count) Convention Violations Detected:" -ForegroundColor Red

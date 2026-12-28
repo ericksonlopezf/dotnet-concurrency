@@ -8,7 +8,7 @@ While optimistic concurrency is the primary strategy across the `EricksonLopez` 
 flowchart TD
     Req[Transaction Begins] --> Lock[SELECT ... FOR UPDATE NOWAIT]
     Lock -- Lock Acquired --> Mutate[Update State & Commit]
-    Lock -- 55P03 Lock Not Available --> Abort[Return ConcurrencyConflict.LockNotAvailable]
+    Lock -- 55P03 Lock Not Available --> Abort[Return ConcurrencyConflictType.LockUnavailable]
 ```
 
 ---

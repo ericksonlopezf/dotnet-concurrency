@@ -10,25 +10,13 @@ using EricksonLopez.Result;
 
 namespace EricksonLopez.Concurrency.Showcase.Levels;
 
-/// <summary>
-/// Provides demonstrations of custom conflict resolvers, delegates, retry policies, and resolution strategies.
-/// </summary>
-public static class Level08_CustomizationAndExtensibility
+public sealed class Level08_CustomizationAndExtensibility : ILevel
 {
-    /// <summary>
-    /// Executes the customization and extensibility demonstration.
-    /// </summary>
-    /// <remarks>
-    /// Cookbook: Level 08 — Customization and Extensibility.
-    /// Prerequisites: Level01-07.
-    /// Concepts: All 4 built-in conflict resolution strategies plus custom delegate-based merge.
-    /// APIs: RejectConflictResolver&lt;T&gt;.Instance, LastWriteWinsConflictResolver&lt;T&gt;.Instance,
-    ///        DelegateConflictResolver&lt;T&gt;, RefreshAndRetryConflictResolver&lt;T&gt;,
-    ///        ConflictResolution.Merged()/LastWriteWins()/RefreshedAndRetried()/Rejected().
-    /// Complexity: Advanced.
-    /// Next: Level09_SpecializedTokensAndLocking for engine-specific tokens and pessimistic hints.
-    /// </remarks>
-    /// <returns>A task representing the asynchronous operation.</returns>
+    public int LevelNumber => 8;
+
+    public string Title => "Customization & Extensibility (Conflict Resolvers)";
+
+    Task ILevel.RunAsync() => RunAsync();
     public static async Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
@@ -42,9 +30,7 @@ public static class Level08_CustomizationAndExtensibility
 
         var conflict = ConcurrencyConflict.VersionMismatch("ACC-3001", nameof(BankAccount), ExpectedVersion.Specific(2), ActualVersion.From(3));
 
-        // -------------------------------------------------------------
         // 1. RejectConflictResolver (Default Strategy: Strict Rejection)
-        // -------------------------------------------------------------
         Console.WriteLine("\n[1] RejectConflictResolver (Strict Rejection):");
         var rejectResolver = RejectConflictResolver<BankAccount>.Instance;
         ConflictResolution<BankAccount> rejectOutcome = await rejectResolver.ResolveAsync(localProposed, dbCurrent, conflict);
@@ -56,9 +42,7 @@ public static class Level08_CustomizationAndExtensibility
         Result<BankAccount> rejectResult = rejectOutcome.ToResult();
         Console.WriteLine($"    - Result.IsFailure mapping: {rejectResult.IsFailure}, Error: {rejectResult.Error?.Description}");
 
-        // -------------------------------------------------------------
         // 2. DelegateConflictResolver (Domain Reconciliation via Merge)
-        // -------------------------------------------------------------
         Console.WriteLine("\n[2] DelegateConflictResolver (Domain-Specific Merge):");
 
         var mergeResolver = new DelegateConflictResolver<BankAccount>((proposed, current, conf, ct) =>
@@ -86,9 +70,7 @@ public static class Level08_CustomizationAndExtensibility
         var directMerge = ConflictResolution.Merged(localProposed, "Direct merge — incremental delta applied inline.");
         Console.WriteLine($"    - [ConflictResolution.Merged() factory] IsResolved={directMerge.IsResolved}, Strategy={directMerge.Strategy}");
 
-        // -------------------------------------------------------------
         // 3. LastWriteWinsConflictResolver (Explicit Opt-In LWW Overwrite)
-        // -------------------------------------------------------------
         Console.WriteLine("\n[3] LastWriteWinsConflictResolver (Opt-in Explicit LWW Overwrite):");
         var lwwResolver = LastWriteWinsConflictResolver<BankAccount>.Instance;
         ConflictResolution<BankAccount> lwwOutcome = await lwwResolver.ResolveAsync(localProposed, dbCurrent, conflict);
@@ -97,9 +79,14 @@ public static class Level08_CustomizationAndExtensibility
         Console.WriteLine($"    - Strategy:         {lwwOutcome.Strategy}");
         Console.WriteLine($"    - Applied State:    Balance={lwwOutcome.ResolvedEntity?.Balance:C}");
 
-        // -------------------------------------------------------------
+        var syncLwwResolver = new LastWriteWinsConflictResolver<BankAccount>(synchronizeVersionFromActual: true, rejectNonRetryable: true);
+        ConflictResolution<BankAccount> syncLwwOutcome = await syncLwwResolver.ResolveAsync(
+            new BankAccount("ACC-3001", "Emma Watson", 1200.00m, version: 2),
+            dbCurrent,
+            conflict);
+        Console.WriteLine($"    - Synchronized LWW: Version={syncLwwOutcome.ResolvedEntity?.Version}, Strategy={syncLwwOutcome.Strategy}");
+
         // 4. RefreshAndRetryConflictResolver (Reload from persistence & reapply)
-        // -------------------------------------------------------------
         Console.WriteLine("\n[4] RefreshAndRetryConflictResolver (Reload latest state & re-apply):");
 
         var refreshRetryResolver = new RefreshAndRetryConflictResolver<BankAccount>(
@@ -127,9 +114,7 @@ public static class Level08_CustomizationAndExtensibility
         Console.WriteLine($"    - MaxRetries property:        {refreshRetryResolver.MaxRetries}");
         Console.WriteLine($"    - RetryDelayProvider is set:  {refreshRetryResolver.RetryDelayProvider is not null}");
 
-        // -------------------------------------------------------------
         // 5. RefreshAndRetryConflictResolver with exponential backoff (retryDelayProvider overload)
-        // -------------------------------------------------------------
         Console.WriteLine("\n[5] RefreshAndRetryConflictResolver with Exponential Backoff (retryDelayProvider overload):");
 
         var backoffResolver = new RefreshAndRetryConflictResolver<BankAccount>(

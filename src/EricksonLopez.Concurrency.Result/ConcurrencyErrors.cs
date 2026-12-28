@@ -42,11 +42,21 @@ public static class ConcurrencyErrors
     public const string DeadlockCode = "Concurrency.Deadlock";
 
     /// <summary>
+    /// Specifies the machine-readable error code when a database row or resource lock cannot be acquired within the configured wait policy.
+    /// </summary>
+    public const string LockUnavailableCode = "Concurrency.LockUnavailable";
+
+    /// <summary>
+    /// Specifies the machine-readable error code when an entity or unique key already exists in storage.
+    /// </summary>
+    public const string AlreadyExistsCode = "Concurrency.AlreadyExists";
+
+    /// <summary>
     /// Converts a <see cref="ConcurrencyConflict"/> into a structured <see cref="Error"/> with metadata and retryability classification.
     /// </summary>
     /// <param name="conflict">The rich conflict descriptor containing failure diagnostics.</param>
     /// <returns>A structured <see cref="Error"/> configured with <see cref="ErrorType.Conflict"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="conflict"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="conflict"/> is <see langword="null"/>.</exception>
     public static Error FromConflict(ConcurrencyConflict conflict)
     {
         ArgumentNullException.ThrowIfNull(conflict);
@@ -58,6 +68,8 @@ public static class ConcurrencyErrors
             ConcurrencyConflictType.StateDeleted => EntityDeletedCode,
             ConcurrencyConflictType.SerializationFailure => SerializationFailureCode,
             ConcurrencyConflictType.Deadlock => DeadlockCode,
+            ConcurrencyConflictType.LockUnavailable => LockUnavailableCode,
+            ConcurrencyConflictType.AlreadyExists => AlreadyExistsCode,
             _ => ConcurrencyConflictCode
         };
 
@@ -65,6 +77,7 @@ public static class ConcurrencyErrors
         {
             ConcurrencyConflictClassification.Transient => ErrorRetryability.Transient,
             ConcurrencyConflictClassification.Retryable => ErrorRetryability.Transient,
+            ConcurrencyConflictClassification.StaleState => ErrorRetryability.Transient,
             ConcurrencyConflictClassification.NonRetryable => ErrorRetryability.Permanent,
             ConcurrencyConflictClassification.Fatal => ErrorRetryability.Permanent,
             _ => ErrorRetryability.NotApplicable
@@ -102,7 +115,7 @@ public static class ConcurrencyErrors
 
         foreach (KeyValuePair<string, string> kvp in conflict.Metadata)
         {
-            metadata[kvp.Key] = kvp.Value;
+            metadata.TryAdd(kvp.Key, kvp.Value);
         }
 
         return Error.Create(errorCode, conflict.Message)
@@ -135,6 +148,7 @@ public static class ConcurrencyErrors
     /// <param name="expected">The expected concurrency token constraint.</param>
     /// <param name="actual">The actual concurrency token discovered in storage, if known.</param>
     /// <returns>A structured conflict <see cref="Error"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="expected"/> is <see langword="null"/>.</exception>
     public static Error TokenMismatch(string entityId, string entityType, IConcurrencyToken expected, IConcurrencyToken? actual = null)
     {
         ConcurrencyConflict conflict = ConcurrencyConflict.TokenMismatch(entityId, entityType, expected, actual);

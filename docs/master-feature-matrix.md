@@ -8,7 +8,7 @@ This document provides a comprehensive technical matrix detailing concurrency co
 
 | Capability | In-Memory CAS (`ExecuteCasAsync`) | Version Token (`ConcurrencyVersion`) | ETag / Token (`ConcurrencyToken`) | PostgreSQL `xmin` | SQL Server `rowversion` | Database Dialect Native |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Allocation Profile** | Zero-Heap (Struct) | Zero-Heap (Struct) | Low (String Interned) | Zero-Heap (Struct) | Zero-Heap (Struct) | Driver-level |
+| **Allocation Profile** | Zero-Heap (Struct `CasResult<T>`) | Zero-Heap (Struct) | Low (String Interned) | Zero-Heap (Struct) | Small Array/String Clone (`byte[]` + hex) | Driver-level |
 | **Native AOT Compatible** | Yes (Trim-safe) | Yes (Trim-safe) | Yes (Trim-safe) | Yes (Trim-safe) | Yes (Trim-safe) | Yes (Trim-safe) |
 | **Monotonic Versioning** | Yes (`Version.Next()`) | Yes (`Value + 1`) | No (Opaque token) | System-managed | System-managed | Database sequence |
 | **`ISpanParsable<T>`** | N/A | Yes | No | No | No | N/A |
@@ -22,11 +22,11 @@ This document provides a comprehensive technical matrix detailing concurrency co
 | Database Engine | Integration Package | Error Classifier | Native Concurrency Token | Row Lock Syntax Supported | Deadlock Code / SQLSTATE |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **PostgreSQL** | `EricksonLopez.Concurrency.PostgreSql` | `PostgreSqlConcurrencyErrorClassifier` | `XminConcurrencyToken` (uint32) | `FOR UPDATE`, `FOR UPDATE NOWAIT`, `FOR UPDATE SKIP LOCKED`, `FOR SHARE`, `FOR NO KEY UPDATE` | `40001` (Serialization), `40P01` (Deadlock), `55P03` (LockNotAvailable) |
-| **SQL Server** | `EricksonLopez.Concurrency.SqlServer` | `SqlServerErrorClassifier` | `SqlServerRowVersionToken` (byte[8]) | `WITH (UPDLOCK, ROWLOCK)` | `1205` (Deadlock), `1222` (Lock Request Timeout) |
+| **SQL Server** | `EricksonLopez.Concurrency.SqlServer` | `SqlServerErrorClassifier` | `SqlServerRowVersionToken` (byte[8]) | `WITH (UPDLOCK, ROWLOCK)` | `1205` (Deadlock), `1222` (Lock Request Timeout), `3960` (Snapshot Isolation), `2601`/`2627` (Unique Index/Constraint) |
 | **MySQL** | `EricksonLopez.Concurrency.MySql` | `MySqlConcurrencyErrorClassifier` | Version Column (`BIGINT UNSIGNED`) | `FOR UPDATE [NOWAIT / SKIP LOCKED]` | `1213` (Deadlock), `1205` (Lock Wait Timeout) |
 | **MariaDB** | `EricksonLopez.Concurrency.MariaDb` | `MariaDbConcurrencyErrorClassifier` | Version Column (`BIGINT UNSIGNED`) | `FOR UPDATE [WAIT n / NOWAIT]` | `1213` (Deadlock), `1205` (Lock Wait Timeout) |
 | **Oracle** | `EricksonLopez.Concurrency.Oracle` | `OracleConcurrencyErrorClassifier` | `ORA_ROWSCN` / Number | `FOR UPDATE [NOWAIT / WAIT n]` | `ORA-00060` (Deadlock), `ORA-00054` (Resource Busy) |
-| **SQLite** | `EricksonLopez.Concurrency.Sqlite` | `SqliteConcurrencyErrorClassifier` | Version Column (`INTEGER`) | Table lock semantics | `SQLITE_BUSY` (5), `SQLITE_LOCKED` (6) |
+| **SQLite** | `EricksonLopez.Concurrency.Sqlite` | `SqliteConcurrencyErrorClassifier` | Version Column (`INTEGER`) | Table lock semantics | `SQLITE_BUSY` (5), `SQLITE_LOCKED` (6), `SQLITE_CONSTRAINT` (19 / extended `2579`) |
 
 ---
 
@@ -37,7 +37,7 @@ This document provides a comprehensive technical matrix detailing concurrency co
 | **ASP.NET Core** | `EricksonLopez.Concurrency.AspNetCore` | `ConcurrencyConflictMiddleware`, `Results.Extensions` | RFC 7807 `ConcurrencyProblemDetails` (HTTP 409 Conflict) |
 | **EricksonLopez.Result** | `EricksonLopez.Concurrency.Result` | `.ToResult()`, `CasResult<T>.ToResult()` | `Error.Conflict("Concurrency.Conflict", ...)` |
 | **EricksonLopez.Mediator** | `EricksonLopez.Concurrency.Mediator` | `ConcurrencyBehavior<TRequest, TResponse>` | OpenTelemetry span tagging & metrics recording |
-| **Dapper** | `EricksonLopez.Concurrency.Dapper` | `ConcurrencyTokenHandler` (native numeric mapping for `ConcurrencyVersion`) | Parameter mapping & column deserialization |
+| **Dapper** | `EricksonLopez.Concurrency.Dapper` | `ExecuteOptimisticAsync`, `ExecuteOptimisticTokenAsync`, `OptimisticUpdateBuilder`, `UInt32BigIntTypeHandler` | Parameter mapping, conditional SQL helpers, and `uint` <-> `BIGINT` deserialization |
 | **Testing** | `EricksonLopez.Concurrency.Testing` | `FakeConcurrencyController`, `ConcurrencyConflictBuilder` | In-memory verification without test doubles |
 
 ---

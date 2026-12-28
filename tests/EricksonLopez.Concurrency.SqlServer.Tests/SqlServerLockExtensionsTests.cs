@@ -47,5 +47,13 @@ public sealed class SqlServerLockExtensionsTests
         act.Should().Throw<ArgumentOutOfRangeException>()
             .WithParameterName("lockMode")
             .WithMessage("*Unsupported SQL Server lock mode.*");
+
+        "[dbo].[Order_Items#1]".WithSqlServerTableHint(SqlServerLockMode.UpdLockRowLock)
+            .Should().Be("[dbo].[Order_Items#1] WITH (UPDLOCK, ROWLOCK)");
+
+        Action sqliAct = () => "Orders; DROP TABLE Orders;--".WithSqlServerTableHint(SqlServerLockMode.UpdLockRowLock);
+        sqliAct.Should().Throw<ArgumentException>()
+            .WithParameterName("tableName")
+            .WithMessage("*contains invalid or unsafe SQL characters*");
     }
 }

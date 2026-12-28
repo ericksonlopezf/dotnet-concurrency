@@ -10,44 +10,44 @@ The ecosystem operates across 8 structured functional layers guaranteeing transa
 
 ```mermaid
 flowchart TD
-    subgraph Layer1 [1. Ingestion / Entry Point]
+    subgraph Layer1 ["1. Ingestion / Entry Point"]
         HTTP["HTTP API / Minimal API (If-Match, ETag)"]
         CQRS["CQRS Command (IConcurrencyAwareRequest)"]
         MemoryClient["In-Memory Client (Worker / Service)"]
     end
 
-    subgraph Layer2 [2. Dispatch Layer]
+    subgraph Layer2 ["2. Dispatch Layer"]
         MedBehavior["ConcurrencyBehavior<TRequest, TResponse>"]
         HttpMW["ConcurrencyConflictMiddleware"]
     end
 
-    subgraph Layer3 [3. Processing Layer]
+    subgraph Layer3 ["3. Processing Layer"]
         Checker["OptimisticConcurrencyChecker (Zero-Alloc)"]
         CAS["ConcurrencyController (ExecuteCasAsync)"]
     end
 
-    subgraph Layer4 [4. Persistence Layer]
+    subgraph Layer4 ["4. Persistence Layer"]
         UpdateBuilder["OptimisticUpdateBuilder (Generated SQL)"]
         DapperExt["ConcurrencyDapperExtensions (ExecuteOptimisticAsync)"]
         Engine["Relational Database Engine (Postgres, SQL Server, MySQL, etc.)"]
     end
 
-    subgraph Layer5 [5. Interception & Classification Layer]
+    subgraph Layer5 ["5. Interception & Classification Layer"]
         Classifiers["Dialect Classifiers (SQLSTATE / Native Error Codes)"]
-        RowsAffectedCheck{"Rows Affected > 0?"}
+        RowsAffectedCheck{"Rows Affected == 1?"}
     end
 
-    subgraph Layer6 [6. Publishing & Reconciliation Layer]
+    subgraph Layer6 ["6. Publishing & Reconciliation Layer"]
         Resolvers["IConcurrencyConflictResolver (Reject, Merge, LWW, RefreshAndRetry)"]
         ResultMonad["ConcurrencyResultExtensions (Mapping to Result / Error)"]
     end
 
-    subgraph Layer7 [7. Confirmation & Telemetry]
+    subgraph Layer7 ["7. Confirmation & Telemetry"]
         OTel["ConcurrencyDiagnostics (ActivitySource, Meter, Tags)"]
         SuccessConfirm["Persisted State Confirmation / Version N+1"]
     end
 
-    subgraph Layer8 [8. Teardown & Response]
+    subgraph Layer8 ["8. Teardown & Response"]
         HttpResp["HTTP 200 OK (ETag) / HTTP 409 ProblemDetails"]
         CasFinish["CasResult / Control Returned to Invoker"]
     end
@@ -66,10 +66,10 @@ flowchart TD
     DapperExt --> Engine
 
     Engine --> RowsAffectedCheck
-    Engine -. Exception .-> Classifiers
+    Engine -. "Exception" .-> Classifiers
 
-    RowsAffectedCheck -- Yes (1 row) --> SuccessConfirm
-    RowsAffectedCheck -- No (0 rows) --> Resolvers
+    RowsAffectedCheck -- "Yes (1 row)" --> SuccessConfirm
+    RowsAffectedCheck -- "No (0 rows)" --> Resolvers
     Classifiers --> Resolvers
 
     Resolvers --> ResultMonad
@@ -118,40 +118,40 @@ flowchart TD
 
 ```mermaid
 graph TD
-    subgraph ClientApplications [Consumer & Application Layer]
-        WebAPI[ASP.NET Core Web API / Minimal APIs]
-        Worker[Background Services / Worker Services]
-        CommandBus[EricksonLopez.Mediator CQRS Pipeline]
+    subgraph ClientApplications ["Consumer & Application Layer"]
+        WebAPI["ASP.NET Core Web API / Minimal APIs"]
+        Worker["Background Services / Worker Services"]
+        CommandBus["EricksonLopez.Mediator CQRS Pipeline"]
     end
 
-    subgraph CoreDomain [Abstractions & Core Layer]
-        Abstractions[EricksonLopez.Concurrency.Abstractions]
-        CorePkg[EricksonLopez.Concurrency]
+    subgraph CoreDomain ["Abstractions & Core Layer"]
+        Abstractions["EricksonLopez.Concurrency.Abstractions"]
+        CorePkg["EricksonLopez.Concurrency"]
         ValueStructs["Value Structs: ConcurrencyVersion, ExpectedVersion, ConcurrencyToken"]
-        Controller[IConcurrencyController / ConcurrencyController]
-        Checker[IConcurrencyChecker / OptimisticConcurrencyChecker]
-        Resolvers[Conflict Resolvers: Reject, Delegate, LWW, RefreshAndRetry]
+        Controller["IConcurrencyController / ConcurrencyController"]
+        Checker["IConcurrencyChecker / OptimisticConcurrencyChecker"]
+        Resolvers["Conflict Resolvers: Reject, Delegate, LWW, RefreshAndRetry"]
     end
 
-    subgraph InfrastructureProviders [Infrastructure Providers]
-        DapperExt[EricksonLopez.Concurrency.Dapper]
-        AspNetCoreExt[EricksonLopez.Concurrency.AspNetCore]
-        ResultExt[EricksonLopez.Concurrency.Result]
-        MediatorExt[EricksonLopez.Concurrency.Mediator]
-        TestingExt[EricksonLopez.Concurrency.Testing]
+    subgraph InfrastructureProviders ["Infrastructure Providers"]
+        DapperExt["EricksonLopez.Concurrency.Dapper"]
+        AspNetCoreExt["EricksonLopez.Concurrency.AspNetCore"]
+        ResultExt["EricksonLopez.Concurrency.Result"]
+        MediatorExt["EricksonLopez.Concurrency.Mediator"]
+        TestingExt["EricksonLopez.Concurrency.Testing"]
     end
 
-    subgraph DialectDrivers [Database Dialects]
-        PG[EricksonLopez.Concurrency.PostgreSql]
-        MSSQL[EricksonLopez.Concurrency.SqlServer]
-        MySQL[EricksonLopez.Concurrency.MySql]
-        MariaDB[EricksonLopez.Concurrency.MariaDb]
-        Oracle[EricksonLopez.Concurrency.Oracle]
-        SQLite[EricksonLopez.Concurrency.Sqlite]
+    subgraph DialectDrivers ["Database Dialects"]
+        PG["EricksonLopez.Concurrency.PostgreSql"]
+        MSSQL["EricksonLopez.Concurrency.SqlServer"]
+        MySQL["EricksonLopez.Concurrency.MySql"]
+        MariaDB["EricksonLopez.Concurrency.MariaDb"]
+        Oracle["EricksonLopez.Concurrency.Oracle"]
+        SQLite["EricksonLopez.Concurrency.Sqlite"]
     end
 
-    subgraph ObservabilityStack [Observability Stack]
-        OTelDiagnostics[ConcurrencyDiagnostics: Meter & ActivitySource]
+    subgraph ObservabilityStack ["Observability Stack"]
+        OTelDiagnostics["ConcurrencyDiagnostics: Meter & ActivitySource"]
     end
 
     WebAPI --> AspNetCoreExt
@@ -183,38 +183,38 @@ graph TD
 
 ```mermaid
 flowchart TD
-    Start([Request Ingestion]) --> ExtractPrecondition[Extract Precondition: ExpectedVersion or ETag]
-    ExtractPrecondition --> CheckInMemory{In-Memory or Database?}
+    Start(["Request Ingestion"]) --> ExtractPrecondition["Extract Precondition: ExpectedVersion or ETag"]
+    ExtractPrecondition --> CheckInMemory{"In-Memory or Database?"}
     
-    CheckInMemory -- In-Memory --> ExecuteCas[ExecuteCasAsync on ConcurrencyController]
-    ExecuteCas --> AcquireLock[Acquire Entity-Scoped Striped Lock]
-    AcquireLock --> CheckReentrancy{Reentrant on EntityId?}
-    CheckReentrancy -- Yes --> ThrowInvalidOp[Throw InvalidOperationException]
-    CheckReentrancy -- No --> CasMatch{ExpectedVersion Matches?}
-    CasMatch -- Yes --> ApplyMutation[Execute mutate delegate & Advance Version]
-    ApplyMutation --> ReleaseLockSuccess[Release Entity Lock]
-    ReleaseLockSuccess --> CasSuccess([CAS Succeeded: CasResult.Succeeded])
-    CasMatch -- No --> ReleaseLockConflict[Release Entity Lock]
-    ReleaseLockConflict --> ReturnCasConflict[Build ConcurrencyConflict.VersionMismatch]
+    CheckInMemory -- "In-Memory" --> ExecuteCas["ExecuteCasAsync on ConcurrencyController"]
+    ExecuteCas --> AcquireLock["Acquire Entity-Scoped Striped Lock"]
+    AcquireLock --> CheckReentrancy{"Reentrant on EntityId?"}
+    CheckReentrancy -- "Yes" --> ThrowInvalidOp["Throw InvalidOperationException"]
+    CheckReentrancy -- "No" --> CasMatch{"ExpectedVersion Matches?"}
+    CasMatch -- "Yes" --> ApplyMutation["Execute mutate delegate & Advance Version"]
+    ApplyMutation --> ReleaseLockSuccess["Release Entity Lock"]
+    ReleaseLockSuccess --> CasSuccess(["CAS Succeeded: CasResult.Succeeded"])
+    CasMatch -- "No" --> ReleaseLockConflict["Release Entity Lock"]
+    ReleaseLockConflict --> ReturnCasConflict["Build ConcurrencyConflict.VersionMismatch"]
     ReturnCasConflict --> ResolveConflict
     
-    CheckInMemory -- Database --> BuildSql[OptimisticUpdateBuilder: WHERE id = @Id AND version = @Expected]
-    BuildSql --> ExecuteSql[connection.ExecuteOptimisticAsync]
-    ExecuteSql --> SqlResult{RowsAffected > 0?}
+    CheckInMemory -- "Database" --> BuildSql["OptimisticUpdateBuilder: WHERE id = @Id AND version = @Expected"]
+    BuildSql --> ExecuteSql["connection.ExecuteOptimisticAsync"]
+    ExecuteSql --> SqlResult{"RowsAffected > 0?"}
     
-    SqlResult -- Yes (1) --> SqlSuccess([Persistence Success: Version Advanced])
-    SqlResult -- No (0) --> DetectConflict[Detect ConcurrencyConflict.VersionMismatch]
-    ExecuteSql -. DB Exception .-> ClassifyDbError[Dialect Classifier: SQLSTATE / Error Code]
+    SqlResult -- "Yes (1)" --> SqlSuccess(["Persistence Success: Version Advanced"])
+    SqlResult -- "No (0)" --> DetectConflict["Detect ConcurrencyConflict.VersionMismatch"]
+    ExecuteSql -. "DB Exception" .-> ClassifyDbError["Dialect Classifier: SQLSTATE / Error Code"]
     ClassifyDbError --> DetectConflict
     
-    DetectConflict --> ResolveConflict{Resolver Configured?}
-    ResolveConflict -- Yes --> RunResolver[IConcurrencyConflictResolver.ResolveAsync]
-    RunResolver --> ResolverOutcome{Resolved?}
-    ResolverOutcome -- Yes --> AppliedResolvedState([Reconciled & Reapplied State])
-    ResolverOutcome -- No --> MapError[Map to Error.Conflict / ConcurrencyProblemDetails]
+    DetectConflict --> ResolveConflict{"Resolver Configured?"}
+    ResolveConflict -- "Yes" --> RunResolver["IConcurrencyConflictResolver.ResolveAsync"]
+    RunResolver --> ResolverOutcome{"Resolved?"}
+    ResolverOutcome -- "Yes" --> AppliedResolvedState(["Reconciled & Reapplied State"])
+    ResolverOutcome -- "No" --> MapError["Map to Error.Conflict / ConcurrencyProblemDetails"]
     
-    ResolveConflict -- No --> MapError
-    MapError --> FinalFailure([Return HTTP 409 or Result.Failure])
+    ResolveConflict -- "No" --> MapError
+    MapError --> FinalFailure(["Return HTTP 409 or Result.Failure"])
 ```
 
 ---
@@ -234,7 +234,7 @@ sequenceDiagram
     Client->>Handler: Execute Mutation (Id = "ACC-101", ExpectedVersion = 2)
     Handler->>Dapper: connection.ExecuteOptimisticAsync(sql, param, ExpectedVersion.Specific(2))
     
-    Note over Dapper,DB: UPDATE accounts SET balance = @Balance, version = version + 1<br/>WHERE id = @Id AND version = 2;
+    Note over Dapper,DB: "UPDATE accounts SET balance = @Balance, version = version + 1 WHERE id = @Id AND version = 2;"
     Dapper->>DB: ExecuteAsync(command)
     
     alt Success: 1 Row Affected
@@ -374,12 +374,12 @@ sequenceDiagram
     autonumber
     actor Client as Command Sender
     participant Med as IMediator
-    participant Pipe as ConcurrencyBehavior<TRequest, TResponse>
+    participant Pipe as "ConcurrencyBehavior<TRequest, TResponse>"
     participant CC as IConcurrencyController
-    participant Handler as IRequestHandler<TRequest, TResponse>
+    participant Handler as "ICommandHandler<TCommand, TResponse>"
 
-    Client->>Med: Send(UpdateInventoryCommand [ExpectedVersion = 4])
-    Med->>Pipe: Handle(command, next, ct)
+    Client->>Med: "Send(UpdateInventoryCommand [ExpectedVersion = 4])"
+    Med->>Pipe: "Handle(command, next, ct)"
     
     Pipe->>Pipe: ConcurrencyDiagnostics.StartActivity("mediator.concurrency")
     
@@ -410,34 +410,34 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    StartCAS([ExecuteCasAsync Entry]) --> AcquireLock[Acquire Striped Entity Semaphore]
-    AcquireLock --> CheckTimeout{Acquisition Timeout?}
-    CheckTimeout -- Yes --> ThrowTimeout[Throw TimeoutException]
-    CheckTimeout -- No --> CheckReentrancy{AsyncLocal Reentrancy Check}
+    StartCAS(["ExecuteCasAsync Entry"]) --> AcquireLock["Acquire Striped Entity Semaphore"]
+    AcquireLock --> CheckTimeout{"Acquisition Timeout?"}
+    CheckTimeout -- "Yes" --> ThrowTimeout["Throw TimeoutException"]
+    CheckTimeout -- "No" --> CheckReentrancy{"AsyncLocal Reentrancy Check"}
     
-    CheckReentrancy -- Reentrant on same ID --> ThrowReentrant[Throw InvalidOperationException]
-    CheckReentrancy -- Valid --> EvaluateVersion{ExpectedVersion Matches?}
+    CheckReentrancy -- "Reentrant on same ID" --> ThrowReentrant["Throw InvalidOperationException"]
+    CheckReentrancy -- "Valid" --> EvaluateVersion{"ExpectedVersion Matches?"}
     
-    EvaluateVersion -- Matches --> ExecuteDelegate[Execute mutate delegate with Execution Timeout]
-    ExecuteDelegate --> CheckDelegateResult{Mutation Succeeded?}
+    EvaluateVersion -- "Matches" --> ExecuteDelegate["Execute mutate delegate with Execution Timeout"]
+    ExecuteDelegate --> CheckDelegateResult{"Mutation Succeeded?"}
     
-    CheckDelegateResult -- Succeeded --> CheckMutable{Implements IMutableVersionedEntity?}
-    CheckMutable -- Yes --> MutateVersion[Advance Version in place: Next]
-    CheckMutable -- No --> VerifyImmutableVersion{Delegate advanced Version?}
-    VerifyImmutableVersion -- Yes --> ReleaseLockSuccess[Release Entity Lock]
-    VerifyImmutableVersion -- No --> ThrowVersionProgression[Throw InvalidOperationException]
+    CheckDelegateResult -- "Succeeded" --> CheckMutable{"Implements IMutableVersionedEntity?"}
+    CheckMutable -- "Yes" --> MutateVersion["Advance Version in place: Next"]
+    CheckMutable -- "No" --> VerifyImmutableVersion{"Delegate advanced Version?"}
+    VerifyImmutableVersion -- "Yes" --> ReleaseLockSuccess["Release Entity Lock"]
+    VerifyImmutableVersion -- "No" --> ThrowVersionProgression["Throw InvalidOperationException"]
     
     MutateVersion --> ReleaseLockSuccess
-    ReleaseLockSuccess --> BuildCasSuccess[CasResult.Succeeded]
-    BuildCasSuccess --> ReturnSuccess([Return CAS Success])
+    ReleaseLockSuccess --> BuildCasSuccess["CasResult.Succeeded"]
+    BuildCasSuccess --> ReturnSuccess(["Return CAS Success"])
     
-    CheckDelegateResult -- Delegate Threw --> ReleaseLockFail[Release Entity Lock]
-    ReleaseLockFail --> PropagateEx[Propagate Domain Exception]
+    CheckDelegateResult -- "Delegate Threw" --> ReleaseLockFail["Release Entity Lock"]
+    ReleaseLockFail --> PropagateEx["Propagate Domain Exception"]
     
-    EvaluateVersion -- Mismatch --> ReleaseLockConflict[Release Entity Lock]
-    ReleaseLockConflict --> BuildConflictRecord[ConcurrencyConflict.VersionMismatch]
-    BuildConflictRecord --> BuildCasConflict[CasResult.Conflicted]
-    BuildCasConflict --> ReturnConflict([Return CAS Conflict])
+    EvaluateVersion -- "Mismatch" --> ReleaseLockConflict["Release Entity Lock"]
+    ReleaseLockConflict --> BuildConflictRecord["ConcurrencyConflict.VersionMismatch"]
+    BuildConflictRecord --> BuildCasConflict["CasResult.Conflicted"]
+    BuildCasConflict --> ReturnConflict(["Return CAS Conflict"])
 ```
 
 ---
@@ -446,28 +446,28 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    subgraph ErrorSources [Error Sources]
-        DBEx[Database Exception]
-        ZeroRows[0 Rows Affected on UPDATE]
-        TokenDiff[If-Match / ETag Precondition Mismatch]
+    subgraph ErrorSources ["Error Sources"]
+        DBEx["Database Exception"]
+        ZeroRows["0 Rows Affected on UPDATE"]
+        TokenDiff["If-Match / ETag Precondition Mismatch"]
     end
 
-    subgraph ErrorClassifiers [Dialect Classifiers]
-        Classifier[IConcurrencyErrorClassifier]
+    subgraph ErrorClassifiers ["Dialect Classifiers"]
+        Classifier["Dialect Error Classifier"]
         DBEx --> Classifier
     end
 
-    subgraph Taxonomy [Operational Taxonomy]
-        Classifier --> Transient[Transient: Retryable with Backoff & Jitter]
-        Classifier --> StaleState[StaleState: Requires State Reload]
-        Classifier --> NonRetryable[NonRetryable: Permanent Conflict]
+    subgraph Taxonomy ["Operational Taxonomy"]
+        Classifier --> Transient["Transient: Retryable with Backoff and Jitter"]
+        Classifier --> StaleState["StaleState: Requires State Reload"]
+        Classifier --> NonRetryable["NonRetryable: Permanent Conflict"]
         ZeroRows --> StaleState
         TokenDiff --> StaleState
     end
 
-    subgraph ResolutionLayer [Resolution Layer]
-        Transient --> RetryPolicy[External Resilience Policy]
-        StaleState --> DomainResolver[IConcurrencyConflictResolver]
-        NonRetryable --> FailResult[Result.Failure / HTTP 409]
+    subgraph ResolutionLayer ["Resolution Layer"]
+        Transient --> RetryPolicy["External Resilience Policy"]
+        StaleState --> DomainResolver["IConcurrencyConflictResolver"]
+        NonRetryable --> FailResult["Result.Failure / HTTP 409"]
     end
 ```

@@ -36,6 +36,8 @@ public sealed class ConcurrencyErrorsTests
     [InlineData(ConcurrencyConflictType.StateDeleted, "Concurrency.EntityDeleted")]
     [InlineData(ConcurrencyConflictType.SerializationFailure, "Concurrency.SerializationFailure")]
     [InlineData(ConcurrencyConflictType.Deadlock, "Concurrency.Deadlock")]
+    [InlineData(ConcurrencyConflictType.LockUnavailable, "Concurrency.LockUnavailable")]
+    [InlineData(ConcurrencyConflictType.AlreadyExists, "Concurrency.AlreadyExists")]
     [InlineData(ConcurrencyConflictType.Custom, "Concurrency.Conflict")]
     public void FromConflict_ConflictTypes_ShouldMapToCorrectCodes(ConcurrencyConflictType type, string expectedCode)
     {
@@ -58,6 +60,7 @@ public sealed class ConcurrencyErrorsTests
     [Theory]
     [InlineData(ConcurrencyConflictClassification.Transient, ErrorRetryability.Transient)]
     [InlineData(ConcurrencyConflictClassification.Retryable, ErrorRetryability.Transient)]
+    [InlineData(ConcurrencyConflictClassification.StaleState, ErrorRetryability.Transient)]
     [InlineData(ConcurrencyConflictClassification.NonRetryable, ErrorRetryability.Permanent)]
     [InlineData(ConcurrencyConflictClassification.Fatal, ErrorRetryability.Permanent)]
     [InlineData((ConcurrencyConflictClassification)250, ErrorRetryability.NotApplicable)]
@@ -185,5 +188,21 @@ public sealed class ConcurrencyErrorsTests
         Error errorWithActual = ConcurrencyErrors.TokenMismatch("doc-1", "Document", expToken, actToken);
         errorWithActual.Code.Should().Be(ConcurrencyErrors.TokenMismatchCode);
         errorWithActual.Metadata!["actualToken"].Should().Be("tokenB");
+
+        Action nullExpected = () => ConcurrencyErrors.TokenMismatch("doc-1", "Document", null!);
+        nullExpected.Should().Throw<ArgumentNullException>().WithParameterName("expected");
+
+        // Custom metadata must not overwrite reserved canonical keys
+        var collideConflict = new ConcurrencyConflict(
+            "real-id",
+            "Order",
+            ConcurrencyConflictType.VersionMismatch,
+            ConcurrencyConflictClassification.StaleState,
+            "Op",
+            "Msg",
+            metadata: new Dictionary<string, string> { ["entityId"] = "spoofed-id", ["extra"] = "kept" });
+        Error safeError = ConcurrencyErrors.FromConflict(collideConflict);
+        safeError.Metadata!["entityId"].Should().Be("real-id");
+        safeError.Metadata["extra"].Should().Be("kept");
     }
 }

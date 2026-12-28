@@ -24,82 +24,32 @@ public static class SqlServerErrorClassifier
     /// </summary>
     /// <param name="exception">The exception to inspect.</param>
     /// <returns><see langword="true"/> if the error represents a deadlock; otherwise, <see langword="false"/>.</returns>
-    public static bool IsDeadlock(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        if (exception is SqlException sqlEx && sqlEx.Number == DeadlockErrorNumber)
-        {
-            return true;
-        }
-
-        return exception.InnerException is not null && IsDeadlock(exception.InnerException);
-    }
+    public static bool IsDeadlock(Exception? exception) =>
+        MatchesException(exception, static ex => ex.Number == DeadlockErrorNumber);
 
     /// <summary>
     /// Determines whether the specified exception represents a snapshot isolation update conflict (Error 3960 or 3961).
     /// </summary>
     /// <param name="exception">The exception to inspect.</param>
     /// <returns><see langword="true"/> if the error represents a serialization conflict; otherwise, <see langword="false"/>.</returns>
-    public static bool IsSerializationFailure(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        if (exception is SqlException sqlEx &&
-            (sqlEx.Number == SnapshotConflictErrorNumber || sqlEx.Number == UpdateConflictErrorNumber))
-        {
-            return true;
-        }
-
-        return exception.InnerException is not null && IsSerializationFailure(exception.InnerException);
-    }
+    public static bool IsSerializationFailure(Exception? exception) =>
+        MatchesException(exception, static ex => ex.Number is SnapshotConflictErrorNumber or UpdateConflictErrorNumber);
 
     /// <summary>
     /// Determines whether the specified exception represents a SQL Server lock request timeout (Error 1222).
     /// </summary>
     /// <param name="exception">The exception to inspect.</param>
     /// <returns><see langword="true"/> if the lock request timed out; otherwise, <see langword="false"/>.</returns>
-    public static bool IsLockTimeout(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        if (exception is SqlException sqlEx && sqlEx.Number == LockTimeoutErrorNumber)
-        {
-            return true;
-        }
-
-        return exception.InnerException is not null && IsLockTimeout(exception.InnerException);
-    }
+    public static bool IsLockTimeout(Exception? exception) =>
+        MatchesException(exception, static ex => ex.Number == LockTimeoutErrorNumber);
 
     /// <summary>
     /// Determines whether the specified exception represents a unique constraint or primary key violation (Error 2601 or 2627).
     /// </summary>
     /// <param name="exception">The exception to inspect.</param>
     /// <returns><see langword="true"/> if the error represents a unique violation; otherwise, <see langword="false"/>.</returns>
-    public static bool IsUniqueViolation(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        if (exception is SqlException sqlEx &&
-            (sqlEx.Number == UniqueConstraintViolation || sqlEx.Number == PrimaryKeyViolation))
-        {
-            return true;
-        }
-
-        return exception.InnerException is not null && IsUniqueViolation(exception.InnerException);
-    }
+    public static bool IsUniqueViolation(Exception? exception) =>
+        MatchesException(exception, static ex => ex.Number is UniqueConstraintViolation or PrimaryKeyViolation);
 
     /// <summary>
     /// Determines whether the specified exception represents a transient failure suitable for retry.
@@ -139,6 +89,19 @@ public static class SqlServerErrorClassifier
             return true;
         }
 
+        if (exception is AggregateException aggregate)
+        {
+            foreach (Exception inner in aggregate.InnerExceptions)
+            {
+                if (IsTransient(inner))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         return exception.InnerException is not null && IsTransient(exception.InnerException);
     }
 
@@ -150,7 +113,7 @@ public static class SqlServerErrorClassifier
     /// <param name="entityType">The type name of the entity involved.</param>
     /// <param name="operation">The operation name being executed.</param>
     /// <returns>A populated <see cref="ConcurrencyConflict"/> if recognized as a concurrency error; otherwise, <see langword="null"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
     public static ConcurrencyConflict? ToConcurrencyConflict(
         SqlException exception,
         string entityId,
@@ -224,5 +187,59 @@ public static class SqlServerErrorClassifier
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Translates an arbitrary <see cref="Exception"/> (including wrapped or <see cref="AggregateException"/> instances) into a structured <see cref="ConcurrencyConflict"/> if it contains a SQL Server concurrency error.
+    /// </summary>
+    /// <param name="exception">The exception caught during database operations.</param>
+    /// <param name="entityId">The unique identifier of the entity involved.</param>
+    /// <param name="entityType">The type name of the entity involved.</param>
+    /// <param name="operation">The operation name being executed.</param>
+    /// <returns>A populated <see cref="ConcurrencyConflict"/> if recognized as a concurrency error; otherwise, <see langword="null"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
+    public static ConcurrencyConflict? ToConcurrencyConflict(
+        Exception exception,
+        string entityId,
+        string entityType,
+        string? operation = null)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        SqlException? matched = FindSqlException(
+            exception,
+            static ex => ex.Number is DeadlockErrorNumber or SnapshotConflictErrorNumber or UpdateConflictErrorNumber or LockTimeoutErrorNumber or UniqueConstraintViolation or PrimaryKeyViolation);
+
+        return matched is not null ? ToConcurrencyConflict(matched, entityId, entityType, operation) : null;
+    }
+
+    private static bool MatchesException(Exception? exception, Func<SqlException, bool> predicate) =>
+        FindSqlException(exception, predicate) is not null;
+
+    private static SqlException? FindSqlException(Exception? exception, Func<SqlException, bool> predicate)
+    {
+        if (exception is null)
+        {
+            return null;
+        }
+
+        if (exception is SqlException sqlEx && predicate(sqlEx))
+        {
+            return sqlEx;
+        }
+
+        if (exception is AggregateException aggregate)
+        {
+            foreach (Exception inner in aggregate.InnerExceptions)
+            {
+                SqlException? found = FindSqlException(inner, predicate);
+                if (found is not null)
+                {
+                    return found;
+                }
+            }
+        }
+
+        return FindSqlException(exception.InnerException, predicate);
     }
 }

@@ -6,27 +6,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.Controllers;
+using EricksonLopez.Concurrency.DependencyInjection;
 using EricksonLopez.Concurrency.Showcase.Models;
 
 namespace EricksonLopez.Concurrency.Showcase.Levels;
 
-/// <summary>
-/// Provides demonstrations of in-memory Compare-And-Swap (CAS) state transitions and high-concurrency race condition simulations.
-/// </summary>
-public static class Level05_ProcessingAndConcurrency
+public sealed class Level05_ProcessingAndConcurrency : ILevel
 {
-    /// <summary>
-    /// Executes the processing and concurrency demonstration.
-    /// </summary>
-    /// <remarks>
-    /// Cookbook: Level 05 — Processing and Concurrency.
-    /// Prerequisites: Level01-04.
-    /// Concepts: Atomic CAS state transitions, non-reentrant per-entityId locking, race condition simulation.
-    /// APIs: IConcurrencyController.ExecuteCasAsync(), CasResult&lt;T&gt;.IsSuccess/Entity/NewVersion/Conflict.
-    /// Complexity: Intermediate.
-    /// Next: Level06_ErrorHandlingAndClassification for DB error classification.
-    /// </remarks>
-    /// <returns>A task representing the asynchronous operation.</returns>
+    public int LevelNumber => 5;
+
+    public string Title => "Processing & Concurrency (CAS & Race Conditions)";
+
+    Task ILevel.RunAsync() => RunAsync();
     public static async Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
@@ -35,11 +26,12 @@ public static class Level05_ProcessingAndConcurrency
         Console.WriteLine("===============================================================================");
         Console.ResetColor();
 
-        var controller = new ConcurrencyController();
+        await using var controller = new ConcurrencyController();
+        using var checkerCtorController = new ConcurrencyController(OptimisticConcurrencyChecker.Instance);
+        using var optionsCtorController = new ConcurrencyController(new ConcurrencyOptions());
+        using var fullCtorController = new ConcurrencyController(OptimisticConcurrencyChecker.Instance, new ConcurrencyOptions());
 
-        // -------------------------------------------------------------
         // CASE 1: Basic Execution of Compare-And-Swap (CAS)
-        // -------------------------------------------------------------
         Console.WriteLine("\n--- Case 1: Successful Compare-And-Swap (CAS) ---");
 
         // ExecuteCasAsync provides in-memory mutual exclusion via a striped SemaphoreSlim.
@@ -75,9 +67,7 @@ public static class Level05_ProcessingAndConcurrency
             Console.ResetColor();
         }
 
-        // -------------------------------------------------------------
         // CASE 2: High Concurrency Simulation (Race Condition)
-        // -------------------------------------------------------------
         Console.WriteLine("\n--- Case 2: Simulation of 10 Concurrent Parallel Requests ---");
 
         var sharedState = new ProductInventory("PROD-999", "Limited Edition Console", availableStock: 100, reservedStock: 0, version: 1);
@@ -141,5 +131,19 @@ public static class Level05_ProcessingAndConcurrency
         Console.WriteLine($"    - Successful Operations:               {successfulCount}");
         Console.WriteLine($"    - Prevented Conflicts (Lost Updates):  {conflictCount}");
         Console.ResetColor();
+
+        // Synchronous mutate delegate overload on IConcurrencyController.ExecuteCasAsync
+        var syncAccount = new BankAccount("ACC-SYNC-1", "Grace", 500m, version: 1);
+        IConcurrencyController controllerContract = fullCtorController;
+        CasResult<BankAccount> syncCas = await controllerContract.ExecuteCasAsync(
+            syncAccount,
+            ExpectedVersion.Specific(1),
+            syncAccount.AccountId,
+            static (acc, _) =>
+            {
+                acc.Balance += 25m;
+                return acc;
+            });
+        Console.WriteLine($"    - Synchronous ExecuteCasAsync overload: IsSuccess={syncCas.IsSuccess}, NewVersion={syncCas.NewVersion}");
     }
 }

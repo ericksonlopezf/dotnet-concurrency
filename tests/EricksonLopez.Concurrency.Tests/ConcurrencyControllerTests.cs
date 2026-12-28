@@ -706,27 +706,15 @@ public sealed class ConcurrencyControllerTests : IDisposable
 
         var tcsTask2Release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var product2 = new ProductAggregate { Id = "shared_entity", Version = 2 };
-        var task2 = Task.Run(async () =>
-        {
-            return await _controller.ExecuteCasAsync(
-                product2,
-                ExpectedVersion.Specific(2),
-                "shared_entity",
-                async (p, ct) =>
-                {
-                    await tcsTask2Release.Task;
-                    return p;
-                });
-        });
-
-        for (int i = 0; i < 50; i++)
-        {
-            if (_controller.GetLockRefCount("shared_entity") == 2)
+        Task<CasResult<ProductAggregate>> task2 = _controller.ExecuteCasAsync(
+            product2,
+            ExpectedVersion.Specific(2),
+            "shared_entity",
+            async (p, ct) =>
             {
-                break;
-            }
-            await Task.Delay(10);
-        }
+                await tcsTask2Release.Task;
+                return p;
+            }).AsTask();
 
         _controller.GetLockRefCount("shared_entity").Should().Be(2);
 
@@ -771,7 +759,8 @@ public sealed class ConcurrencyControllerTests : IDisposable
                     async (p, ct) =>
                     {
                         tcsStarted.TrySetResult(true);
-                        await Task.Delay(TimeSpan.FromMilliseconds(200), ct);
+                        var neverCompletes = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        await neverCompletes.Task.WaitAsync(ct);
                         return p;
                     });
             }
@@ -1018,6 +1007,113 @@ public sealed class ConcurrencyControllerTests : IDisposable
 
         Action actCts = () => { var _ = controller.DisposeCts.Token; };
         actCts.Should().Throw<ObjectDisposedException>();
+    }
+
+    [Fact]
+    public async Task ExecuteCasAsync_PostMutateUncooperativeTimeoutCancelDisposeNullAndMaxPooledLocks_ShouldEnforceInvariants()
+    {
+        // 1. Bounded MaxPooledLocks eviction under simultaneous multi-key load
+        using (var boundedController = new ConcurrencyController(new ConcurrencyOptions { MaxPooledLocks = 4 }))
+        {
+            const int concurrentKeys = 16;
+            int entered = 0;
+            var allEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            Task[] tasks = new Task[concurrentKeys];
+            for (int i = 0; i < concurrentKeys; i++)
+            {
+                int idx = i;
+                tasks[i] = Task.Run(async () =>
+                {
+                    var p = new ProductAggregate { Id = $"bounded-{idx}", Version = 1 };
+                    await boundedController.ExecuteCasAsync(
+                        p,
+                        ExpectedVersion.Specific(1),
+                        p.Id,
+                        async (ent, _) =>
+                        {
+                            if (Interlocked.Increment(ref entered) == concurrentKeys)
+                            {
+                                allEntered.TrySetResult();
+                            }
+
+                            await release.Task;
+                            return ent;
+                        });
+                });
+            }
+
+            await allEntered.Task;
+            boundedController.ActiveLockCount.Should().Be(concurrentKeys);
+            release.TrySetResult();
+            await Task.WhenAll(tasks);
+
+            boundedController.ActiveLockCount.Should().Be(0);
+            boundedController.PooledLockCount.Should().Be(4);
+        }
+
+        // 2. Uncooperative mutate swallowing execution timeout cancellation
+        using (var timeoutController = new ConcurrencyController(new ConcurrencyOptions { DefaultMaxExecutionTimeout = TimeSpan.FromMilliseconds(15) }))
+        {
+            var p = new ProductAggregate { Id = "uncoop-timeout", Version = 1 };
+            Func<Task> timeoutAct = async () => await timeoutController.ExecuteCasAsync(
+                p,
+                ExpectedVersion.Specific(1),
+                p.Id,
+                async (ent, ct) =>
+                {
+                    try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { }
+                    return ent;
+                });
+            await timeoutAct.Should().ThrowAsync<TimeoutException>()
+                .WithMessage("*exceeded the maximum execution timeout*");
+        }
+
+        // 3. Uncooperative mutate swallowing caller cancellation
+        using (var callerCts = new CancellationTokenSource())
+        {
+            var p = new ProductAggregate { Id = "uncoop-cancel", Version = 1 };
+            Func<Task> cancelAct = async () => await _controller.ExecuteCasAsync(
+                p,
+                ExpectedVersion.Specific(1),
+                p.Id,
+                (ent, _) =>
+                {
+                    callerCts.Cancel();
+                    return ValueTask.FromResult(ent);
+                },
+                callerCts.Token);
+            await cancelAct.Should().ThrowAsync<OperationCanceledException>();
+        }
+
+        // 4. Uncooperative mutate swallowing controller disposal
+        {
+            var dispController = new ConcurrencyController();
+            var p = new ProductAggregate { Id = "uncoop-dispose", Version = 1 };
+            Func<Task> dispAct = async () => await dispController.ExecuteCasAsync(
+                p,
+                ExpectedVersion.Specific(1),
+                p.Id,
+                (ent, _) =>
+                {
+                    dispController.Dispose();
+                    return ValueTask.FromResult(ent);
+                });
+            await dispAct.Should().ThrowAsync<OperationCanceledException>();
+        }
+
+        // 5. Mutate returning null entity
+        {
+            var p = new ProductAggregate { Id = "null-mutate", Version = 1 };
+            Func<Task> nullAct = async () => await _controller.ExecuteCasAsync(
+                p,
+                ExpectedVersion.Specific(1),
+                p.Id,
+                (_, _) => ValueTask.FromResult<ProductAggregate>(null!));
+            await nullAct.Should().ThrowAsync<InvalidOperationException>()
+                .WithMessage("*returned null*");
+        }
     }
 
     public void Dispose()

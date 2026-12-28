@@ -20,14 +20,15 @@ Lock contention manifests primarily as `SQLITE_BUSY` (another process is holding
 
 | Result Code | Name | Classification |
 |---|---|---|
-| `5` | `SQLITE_BUSY` | `LockNotAvailable` (Transient) |
-| `6` | `SQLITE_LOCKED` | `LockNotAvailable` (Transient) |
-| `19` | `SQLITE_CONSTRAINT` | `UniqueViolation` (Permanent) |
+| `5` | `SQLITE_BUSY` | `LockUnavailable` (`Transient`) |
+| `6` | `SQLITE_LOCKED` | `LockUnavailable` (`Transient`) |
+| `19`, `1555`, `2067`, `2579` | `SQLITE_CONSTRAINT` *(Uniqueness)* | `AlreadyExists` (`StaleState`) |
 
 ---
 
 ## 3. Dependency Injection
 
 ```csharp
+// Optional composition-root marker (SqliteConcurrencyErrorClassifier is stateless/static)
 builder.Services.AddEricksonLopezConcurrencySqlite();
 ```

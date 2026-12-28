@@ -43,13 +43,14 @@ public sealed class OptimisticUpdateBuilderTests
 
         sql.Should().Be("UPDATE customers SET name = @Name, version = version + 1 WHERE id = @Id AND tenant_id = @TenantId AND version = @ExpectedVersion;");
 
-        string sqlEmptyParam = OptimisticUpdateBuilder.BuildVersionedUpdate(
+        Action whitespaceParamAct = () => OptimisticUpdateBuilder.BuildVersionedUpdate(
             tableName: "customers",
             setClauses: "name = @Name",
             tenantColumn: "tenant_id",
             tenantParam: "   ");
 
-        sqlEmptyParam.Should().Be("UPDATE customers SET name = @Name, version = version + 1 WHERE id = @Id AND tenant_id = @TenantId AND version = @ExpectedVersion;");
+        whitespaceParamAct.Should().Throw<ArgumentException>()
+            .WithParameterName("tenantParam");
     }
 
     [Fact]
@@ -105,14 +106,33 @@ public sealed class OptimisticUpdateBuilderTests
     }
 
     [Fact]
-    public void BuildVersionedUpdate_WithWhitespaceTenantColumn_ShouldNotIncludeTenantPredicate()
+    public void BuildVersionedUpdate_WithWhitespaceTenantColumn_OrOrphanedTenantParam_ShouldThrowArgumentException()
     {
-        string sql = OptimisticUpdateBuilder.BuildVersionedUpdate(
+        Action whitespaceTenantCol = () => OptimisticUpdateBuilder.BuildVersionedUpdate(
             tableName: "orders",
             setClauses: "status = @Status",
             tenantColumn: "   ");
 
-        sql.Should().Be("UPDATE orders SET status = @Status, version = version + 1 WHERE id = @Id AND version = @ExpectedVersion;");
+        whitespaceTenantCol.Should().Throw<ArgumentException>()
+            .WithParameterName("tenantColumn");
+
+        Action emptyTenantCol = () => OptimisticUpdateBuilder.BuildVersionedUpdate(
+            tableName: "orders",
+            setClauses: "status = @Status",
+            tenantColumn: "");
+
+        emptyTenantCol.Should().Throw<ArgumentException>()
+            .WithParameterName("tenantColumn");
+
+        Action orphanedTenantParam = () => OptimisticUpdateBuilder.BuildVersionedUpdate(
+            tableName: "orders",
+            setClauses: "status = @Status",
+            tenantColumn: null,
+            tenantParam: "TenantId");
+
+        orphanedTenantParam.Should().Throw<ArgumentException>()
+            .WithParameterName("tenantParam")
+            .WithMessage("*when tenantColumn is null*");
     }
 
     [Fact]

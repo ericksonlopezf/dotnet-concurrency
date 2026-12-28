@@ -68,7 +68,7 @@ public sealed class ConcurrencyProblemDetails : ProblemDetails
     /// <param name="conflict">The conflict descriptor.</param>
     /// <param name="instance">The optional request URI path that triggered the conflict.</param>
     /// <returns>A configured <see cref="ConcurrencyProblemDetails"/> instance.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="conflict"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="conflict"/> is <see langword="null"/>.</exception>
     public static ConcurrencyProblemDetails From(ConcurrencyConflict conflict, string? instance = null)
     {
         ArgumentNullException.ThrowIfNull(conflict);

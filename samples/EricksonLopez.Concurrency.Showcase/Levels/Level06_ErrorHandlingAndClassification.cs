@@ -15,25 +15,13 @@ using Npgsql;
 
 namespace EricksonLopez.Concurrency.Showcase.Levels;
 
-/// <summary>
-/// Provides demonstrations of database error classification across dialects and the concurrency exception hierarchy.
-/// </summary>
-public static class Level06_ErrorHandlingAndClassification
+public sealed class Level06_ErrorHandlingAndClassification : ILevel
 {
-    /// <summary>
-    /// Executes the error handling and classification demonstration.
-    /// </summary>
-    /// <remarks>
-    /// Cookbook: Level 06 — Error Handling and DB Classification.
-    /// Prerequisites: Level01-05.
-    /// Concepts: Database error classification matrix, exception hierarchy, ConcurrencyErrors→Result bridging.
-    /// APIs: PostgreSqlConcurrencyErrorClassifier, SqlServerErrorClassifier, MySqlConcurrencyErrorClassifier,
-    ///        MariaDbConcurrencyErrorClassifier, OracleConcurrencyErrorClassifier, SqliteConcurrencyErrorClassifier,
-    ///        ConcurrencyException, ConcurrencyTokenMismatchException, ConcurrencyConfigurationException.
-    /// Complexity: Intermediate.
-    /// Next: Level07_ScalabilityAndThroughput for performance and OpenTelemetry.
-    /// </remarks>
-    /// <returns>A task representing the asynchronous operation.</returns>
+    public int LevelNumber => 6;
+
+    public string Title => "Error Handling & DB Classification (PostgreSQL, SQL Server, etc.)";
+
+    Task ILevel.RunAsync() => RunAsync();
     public static Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
@@ -42,9 +30,7 @@ public static class Level06_ErrorHandlingAndClassification
         Console.WriteLine("===============================================================================");
         Console.ResetColor();
 
-        // -------------------------------------------------------------
         // 1. Database Error Classification Matrix
-        // -------------------------------------------------------------
         Console.WriteLine("\n[1] PostgreSQL Error Classifier (Npgsql):");
         var pgSerializationEx = new PostgresException("could not serialize access due to concurrent update", "ERROR", "ERROR", "40001");
         var pgDeadlockEx = new PostgresException("deadlock detected", "ERROR", "ERROR", "40P01");
@@ -64,21 +50,27 @@ public static class Level06_ErrorHandlingAndClassification
         }
 
         Console.WriteLine("\n[2] Microsoft SQL Server Error Classifier (SqlServerErrorClassifier):");
-        Console.WriteLine($"    - Error 1205 (Deadlock)             -> Classified as Transient (SerializationFailure)");
-        Console.WriteLine($"    - Error 3960 (Snapshot Conflict)    -> Classified as Transient (SerializationFailure)");
-        Console.WriteLine($"    - Error 1222 (Lock Timeout)         -> Classified as Transient");
-        Console.WriteLine($"    - Error 2601/2627 (Unique Violation)-> Classified as StaleState (NonRetryable)");
+        bool ssDeadlock = SqlServerErrorClassifier.IsDeadlock(null);
+        bool ssSer = SqlServerErrorClassifier.IsSerializationFailure(null);
+        bool ssUnique = SqlServerErrorClassifier.IsUniqueViolation(null);
+        bool ssTransient = SqlServerErrorClassifier.IsTransient(new TimeoutException("SQL timeout"));
+        ConcurrencyConflict? ssNonDb = SqlServerErrorClassifier.ToConcurrencyConflict(new InvalidOperationException("non-sql"), "ORD-1", "Order");
+        Console.WriteLine($"    - IsDeadlock={ssDeadlock}, IsSerializationFailure={ssSer}, IsUniqueViolation={ssUnique}, TimeoutIsTransient={ssTransient}, NonDb={ssNonDb is null}");
 
         Console.WriteLine("\n[3] MySQL & MariaDB Error Classifier:");
-        Console.WriteLine($"    - Error 1213 (ER_LOCK_DEADLOCK)     -> Deadlock / Transient");
-        Console.WriteLine($"    - Error 1205 (ER_LOCK_WAIT_TIMEOUT) -> Lock Timeout / Transient");
-        Console.WriteLine($"    - Error 1062 (ER_DUP_ENTRY)         -> Duplicate Entry / StaleState");
+        bool myTransient = MySqlConcurrencyErrorClassifier.IsTransient(new TimeoutException("MySQL timeout"));
+        bool maTransient = MariaDbConcurrencyErrorClassifier.IsTransient(new TimeoutException("MariaDB timeout"));
+        ConcurrencyConflict? myNonDb = MySqlConcurrencyErrorClassifier.ToConcurrencyConflict(new InvalidOperationException("non-mysql"), "ORD-2", "Order");
+        ConcurrencyConflict? maNonDb = MariaDbConcurrencyErrorClassifier.ToConcurrencyConflict(new InvalidOperationException("non-mariadb"), "ORD-3", "Order");
+        Console.WriteLine($"    - MySql TimeoutIsTransient={myTransient} (NonDb={myNonDb is null}), MariaDb TimeoutIsTransient={maTransient} (NonDb={maNonDb is null})");
 
         Console.WriteLine("\n[4] Oracle Error Classifier (OracleConcurrencyErrorClassifier):");
-        Console.WriteLine($"    - ORA-00060 (Deadlock detected)           -> Transient");
-        Console.WriteLine($"    - ORA-00054 (Resource busy NOWAIT)        -> Transient");
-        Console.WriteLine($"    - ORA-08177 (Can't serialize access)      -> Transient");
-        Console.WriteLine($"    - ORA-00001 (Unique constraint violated)  -> StaleState");
+        bool oraDeadlock = OracleConcurrencyErrorClassifier.IsDeadlock(null);
+        bool oraSer = OracleConcurrencyErrorClassifier.IsSerializationFailure(null);
+        bool oraUnique = OracleConcurrencyErrorClassifier.IsUniqueViolation(null);
+        bool oraTransient = OracleConcurrencyErrorClassifier.IsTransient(new TimeoutException("Oracle timeout"));
+        ConcurrencyConflict? oraNonDb = OracleConcurrencyErrorClassifier.ToConcurrencyConflict(new InvalidOperationException("non-oracle"), "ORD-4", "Order");
+        Console.WriteLine($"    - IsDeadlock={oraDeadlock}, IsSerializationFailure={oraSer}, IsUniqueViolation={oraUnique}, TimeoutIsTransient={oraTransient}, NonDb={oraNonDb is null}");
 
         Console.WriteLine("\n[5] SQLite Error Classifier:");
         var sqliteBusyEx = new SqliteException("database is locked", 5);
@@ -95,23 +87,29 @@ public static class Level06_ErrorHandlingAndClassification
             Console.WriteLine($"    -> SQLite Conflict Record: {sqliteConflict.Message} [Classification: {sqliteConflict.Classification}]");
         }
 
-        // -------------------------------------------------------------
         // 2. Exception Hierarchy Demonstration
-        // -------------------------------------------------------------
         Console.WriteLine("\n[6] Concurrency Exception Hierarchy:");
 
-        // A) ConcurrencyException with embedded ConcurrencyConflict
+        // A) ConcurrencyException with all constructors
         var sampleConflict = ConcurrencyConflict.VersionMismatch("ACC-900", "Account", ExpectedVersion.Specific(1), ActualVersion.From(2));
         var concurrencyEx = new ConcurrencyException(sampleConflict);
-        Console.WriteLine($"    - ConcurrencyException: Message='{concurrencyEx.Message}', Embedded Conflict Entity='{concurrencyEx.Conflict?.EntityId}'");
+        var defaultConcurrencyEx = new ConcurrencyException();
+        var messageConcurrencyEx = new ConcurrencyException("Explicit conflict message");
+        var innerConcurrencyEx = new ConcurrencyException("Wrapped conflict", defaultConcurrencyEx);
+        Console.WriteLine($"    - ConcurrencyException: Message='{concurrencyEx.Message}', Embedded Conflict Entity='{concurrencyEx.Conflict?.EntityId}', Wrapped='{innerConcurrencyEx.InnerException is not null}', Default='{defaultConcurrencyEx.Message}', Msg='{messageConcurrencyEx.Message}'");
 
-        // B) ConcurrencyTokenMismatchException
+        // B) ConcurrencyTokenMismatchException with all constructors
         var tokenMismatchEx = new ConcurrencyTokenMismatchException(ConcurrencyToken.From("token-a"), ConcurrencyToken.From("token-b"));
-        Console.WriteLine($"    - ConcurrencyTokenMismatchException: Expected='{tokenMismatchEx.ExpectedToken?.Value}', Actual='{tokenMismatchEx.ActualToken?.Value}'");
+        var defaultTokenEx = new ConcurrencyTokenMismatchException();
+        var msgTokenEx = new ConcurrencyTokenMismatchException("Token mismatch");
+        var innerTokenEx = new ConcurrencyTokenMismatchException("Wrapped token mismatch", defaultTokenEx);
+        Console.WriteLine($"    - ConcurrencyTokenMismatchException: Expected='{tokenMismatchEx.ExpectedToken?.Value}', Actual='{tokenMismatchEx.ActualToken?.Value}', Default='{defaultTokenEx.Message}', Msg='{msgTokenEx.Message}', Wrapped='{innerTokenEx.InnerException is not null}'");
 
-        // C) ConcurrencyConfigurationException
+        // C) ConcurrencyConfigurationException with all constructors
         var configEx = new ConcurrencyConfigurationException("Invalid resolution policy configured for aggregate root.");
-        Console.WriteLine($"    - ConcurrencyConfigurationException: Message='{configEx.Message}'");
+        var defaultConfigEx = new ConcurrencyConfigurationException();
+        var innerConfigEx = new ConcurrencyConfigurationException("Wrapped config error", defaultConfigEx);
+        Console.WriteLine($"    - ConcurrencyConfigurationException: Message='{configEx.Message}', Default='{defaultConfigEx.Message}', Wrapped='{innerConfigEx.InnerException is not null}'");
 
         return Task.CompletedTask;
     }

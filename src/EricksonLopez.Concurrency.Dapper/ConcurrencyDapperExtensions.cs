@@ -29,9 +29,9 @@ public static class ConcurrencyDapperExtensions
     /// <param name="commandType">The type of command to execute.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
     /// <returns>A task representing the asynchronous operation. The task result contains a <see cref="ConcurrencyConflict"/> if no rows were modified; otherwise, <see langword="null"/> indicating success.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="sql"/> is <see langword="null"/> or whitespace</exception>
-    /// <exception cref="InvalidOperationException">The optimistic update affected more than one row</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="sql"/> is <see langword="null"/> or whitespace, or <paramref name="expectedVersion"/> has <see cref="ExpectedVersionKind.Any"/>.</exception>
+    /// <exception cref="InvalidOperationException">The optimistic update affected more than one row or returned a negative row count.</exception>
     public static async Task<ConcurrencyConflict?> ExecuteOptimisticAsync(
         this IDbConnection connection,
         string sql,
@@ -46,6 +46,11 @@ public static class ConcurrencyDapperExtensions
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
+
+        if (expectedVersion.Kind == ExpectedVersionKind.Any)
+        {
+            throw new ArgumentException("ExecuteOptimisticAsync requires a constrained ExpectedVersion (Specific, New, or Exists) rather than ExpectedVersion.Any when evaluating a version-conditioned SQL UPDATE.", nameof(expectedVersion));
+        }
 
         var command = new CommandDefinition(
             commandText: sql,
@@ -66,7 +71,10 @@ public static class ConcurrencyDapperExtensions
 
         if (rowsAffected != 0)
         {
-            throw new InvalidOperationException($"Optimistic update affected {rowsAffected} rows for entity '{entityId}' of type '{entityType}'. Expected exactly 1 row.");
+            string nocountHint = rowsAffected < 0
+                ? " Ensure SET NOCOUNT OFF is active because optimistic row-count verification requires exact affected row counts."
+                : string.Empty;
+            throw new InvalidOperationException($"Optimistic update affected {rowsAffected} rows for entity '{entityId}' of type '{entityType}'. Expected exactly 1 row.{nocountHint}");
         }
 
         ConcurrencyConflict conflict = ConcurrencyConflict.VersionMismatch(
@@ -94,9 +102,9 @@ public static class ConcurrencyDapperExtensions
     /// <param name="commandType">The type of command to execute.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
     /// <returns>A task representing the asynchronous operation. The task result contains a <see cref="ConcurrencyConflict"/> if no rows were modified; otherwise, <see langword="null"/> indicating success.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="expectedToken"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="sql"/> is <see langword="null"/> or whitespace</exception>
-    /// <exception cref="InvalidOperationException">The optimistic update affected more than one row</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="expectedToken"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="sql"/> is <see langword="null"/> or whitespace.</exception>
+    /// <exception cref="InvalidOperationException">The optimistic update affected more than one row or returned a negative row count.</exception>
     public static async Task<ConcurrencyConflict?> ExecuteOptimisticTokenAsync(
         this IDbConnection connection,
         string sql,
@@ -132,7 +140,10 @@ public static class ConcurrencyDapperExtensions
 
         if (rowsAffected != 0)
         {
-            throw new InvalidOperationException($"Optimistic update affected {rowsAffected} rows for entity '{entityId}' of type '{entityType}'. Expected exactly 1 row.");
+            string nocountHint = rowsAffected < 0
+                ? " Ensure SET NOCOUNT OFF is active because optimistic row-count verification requires exact affected row counts."
+                : string.Empty;
+            throw new InvalidOperationException($"Optimistic update affected {rowsAffected} rows for entity '{entityId}' of type '{entityType}'. Expected exactly 1 row.{nocountHint}");
         }
 
         ConcurrencyConflict conflict = ConcurrencyConflict.TokenMismatch(

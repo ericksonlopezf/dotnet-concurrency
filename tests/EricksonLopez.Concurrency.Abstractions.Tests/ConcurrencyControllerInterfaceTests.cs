@@ -47,5 +47,53 @@ public sealed class ConcurrencyControllerInterfaceTests
         result.Entity.Should().NotBeNull();
         result.Entity!.Version.Should().Be(11);
         result.NewVersion.Should().Be(new ConcurrencyVersion(12));
+
+        Func<Task> nullSyncMutate = async () => await controller.ExecuteCasAsync(
+            entity,
+            ExpectedVersion.Specific(11),
+            "id-1",
+            (Func<TestEntity, CancellationToken, TestEntity>)null!);
+        await nullSyncMutate.Should().ThrowAsync<ArgumentNullException>().WithParameterName("mutate");
+    }
+
+    private sealed class StubChecker : IConcurrencyChecker
+    {
+        public bool CheckVersion(ExpectedVersion expected, ConcurrencyVersion actual, string entityId, string entityType, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out ConcurrencyConflict? conflict)
+        {
+            if (expected.Matches(actual))
+            {
+                conflict = null;
+                return true;
+            }
+
+            conflict = ConcurrencyConflict.VersionMismatch(entityId, entityType, expected, ActualVersion.From(actual));
+            return false;
+        }
+
+        public bool CheckToken(IConcurrencyToken expected, IConcurrencyToken actual, string entityId, string entityType, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out ConcurrencyConflict? conflict)
+        {
+            if (expected.Equals(actual))
+            {
+                conflict = null;
+                return true;
+            }
+
+            conflict = ConcurrencyConflict.TokenMismatch(entityId, entityType, expected, actual);
+            return false;
+        }
+    }
+
+    [Fact]
+    public void IConcurrencyChecker_GenericCheckTokenDefaultImplementation_ShouldDelegateToInterfaceOverload()
+    {
+        IConcurrencyChecker checker = new StubChecker();
+        var t1 = ConcurrencyToken.From("abc");
+        var t2 = ConcurrencyToken.From("xyz");
+
+        checker.CheckToken(t1, t1, "e1", "Entity", out ConcurrencyConflict? noConflict).Should().BeTrue();
+        noConflict.Should().BeNull();
+
+        checker.CheckToken(t1, t2, "e1", "Entity", out ConcurrencyConflict? conflict).Should().BeFalse();
+        conflict.Should().NotBeNull();
     }
 }

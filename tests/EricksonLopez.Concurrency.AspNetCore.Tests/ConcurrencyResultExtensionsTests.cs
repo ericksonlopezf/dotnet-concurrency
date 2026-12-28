@@ -78,6 +78,7 @@ public sealed class ConcurrencyResultExtensionsTests
         await httpResult.ExecuteAsync(context);
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        context.Response.ContentType.Should().Be("application/problem+json");
         context.Response.Headers[HeaderNames.ETag].ToString().Should().Be("W/\"token-v99\"");
 
         context.Response.Body.Seek(0, SeekOrigin.Begin);

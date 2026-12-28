@@ -4,23 +4,13 @@ using System.Threading.Tasks;
 
 namespace EricksonLopez.Concurrency.Showcase.Levels;
 
-/// <summary>
-/// Provides conceptual demonstrations covering motivation, comparison, and core design principles.
-/// </summary>
-public static class Level00_Conceptual
+public sealed class Level00_Conceptual : ILevel
 {
-    /// <summary>
-    /// Executes the conceptual demonstration covering motivation, comparison, and design principles.
-    /// </summary>
-    /// <remarks>
-    /// Cookbook: Level 00 — Conceptual Foundations.
-    /// Prerequisites: None.
-    /// Concepts: Optimistic vs Pessimistic concurrency, zero-allocation structs, ADR-001 (SoC).
-    /// APIs: None (narrative only — no library calls).
-    /// Complexity: Introductory.
-    /// Next: Level01_QuickStart for the first live API call.
-    /// </remarks>
-    /// <returns>A task representing the asynchronous operation.</returns>
+    public int LevelNumber => 0;
+
+    public string Title => "Conceptual & Design Principles";
+
+    Task ILevel.RunAsync() => RunAsync();
     public static Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;

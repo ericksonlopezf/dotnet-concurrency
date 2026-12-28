@@ -1,6 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using EricksonLopez.Concurrency.AspNetCore.Middleware;
+using EricksonLopez.Concurrency.AspNetCore.Models;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EricksonLopez.Concurrency.AspNetCore.DependencyInjection;
@@ -11,10 +11,22 @@ namespace EricksonLopez.Concurrency.AspNetCore.DependencyInjection;
 public static class ConcurrencyAspNetCoreServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers ASP.NET Core concurrency integration dependencies into the specified <see cref="IServiceCollection"/>.
+    /// Registers ASP.NET Core concurrency integration dependencies and Native AOT JSON metadata into the specified <see cref="IServiceCollection"/>.
     /// </summary>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The <see cref="IServiceCollection"/> instance so that calls can be chained.</returns>
-    public static IServiceCollection AddConcurrencyAspNetCore(this IServiceCollection services) =>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+    public static IServiceCollection AddConcurrencyAspNetCore(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
         services.AddProblemDetails();
+        services.ConfigureHttpJsonOptions(static options =>
+        {
+            if (!options.SerializerOptions.TypeInfoResolverChain.Contains(ConcurrencyProblemDetailsJsonContext.Default))
+            {
+                options.SerializerOptions.TypeInfoResolverChain.Insert(0, ConcurrencyProblemDetailsJsonContext.Default);
+            }
+        });
+        return services;
+    }
 }

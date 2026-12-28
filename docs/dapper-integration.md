@@ -14,8 +14,15 @@ public static async Task<ConcurrencyConflict?> ExecuteOptimisticAsync(
     string entityType,
     IDbTransaction? transaction = null,
     int? commandTimeout = null,
+    CommandType? commandType = null,
     CancellationToken cancellationToken = default);
 ```
+
+> **Operational Guardrails**:
+> - **Row-Count Disambiguation (`rowsAffected == 0`)**: A zero-row update indicates that the predicate `WHERE id = @Id [AND tenant_id = @TenantId] AND version = @ExpectedVersion` matched zero rows (which may represent a stale version, a missing/deleted row, or a tenant/RLS filter mismatch).
+> - **SQL Server `SET NOCOUNT OFF` Requirement**: Ensure `SET NOCOUNT OFF` is active; under `SET NOCOUNT ON`, ADO.NET returns `-1` even when `1` row was updated, causing `ExecuteOptimisticAsync` to throw `InvalidOperationException`.
+> - **SQL Injection Boundary in `OptimisticUpdateBuilder`**: `tableName` and column/parameter identifiers are validated, whereas `setClauses` is concatenated as a SQL assignment fragment and **must** use parameterized placeholders (`"status = @Status"`), never interpolated user values.
+> - **Global `SqlMapper` Registration**: `services.AddEricksonLopezConcurrencyDapper()` registers `UInt32BigIntTypeHandler.Instance` globally in `Dapper.SqlMapper` so `uint` values (such as PostgreSQL `xmin`) bind cleanly as `DbType.Int64`.
 
 ```mermaid
 sequenceDiagram

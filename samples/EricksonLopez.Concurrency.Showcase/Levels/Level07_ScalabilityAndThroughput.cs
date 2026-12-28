@@ -8,25 +8,13 @@ using EricksonLopez.Concurrency.Diagnostics;
 
 namespace EricksonLopez.Concurrency.Showcase.Levels;
 
-/// <summary>
-/// Provides demonstrations of scalability, zero-allocation struct verification, and OpenTelemetry instrumentation.
-/// </summary>
-public static class Level07_ScalabilityAndThroughput
+public sealed class Level07_ScalabilityAndThroughput : ILevel
 {
-    /// <summary>
-    /// Executes the scalability and throughput demonstration.
-    /// </summary>
-    /// <remarks>
-    /// Cookbook: Level 07 — Scalability and Throughput.
-    /// Prerequisites: Level01-06.
-    /// Concepts: Zero-allocation struct verification, throughput benchmarking, OpenTelemetry instrumentation.
-    /// APIs: OptimisticConcurrencyChecker.Instance.CheckVersion(), ConcurrencyDiagnostics.ActivitySource,
-    ///        ConcurrencyDiagnostics.Meter, ConcurrencyDiagnostics.StartActivity(), RecordSuccess(),
-    ///        OperationDurationHistogram.Record().
-    /// Complexity: Advanced.
-    /// Next: Level08_CustomizationAndExtensibility for conflict resolvers.
-    /// </remarks>
-    /// <returns>A task representing the asynchronous operation.</returns>
+    public int LevelNumber => 7;
+
+    public string Title => "Scalability & Throughput (Zero-Allocation & OpenTelemetry)";
+
+    Task ILevel.RunAsync() => RunAsync();
     public static Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
@@ -35,9 +23,7 @@ public static class Level07_ScalabilityAndThroughput
         Console.WriteLine("===============================================================================");
         Console.ResetColor();
 
-        // -------------------------------------------------------------
         // PART 1: Zero-Allocation Verification
-        // -------------------------------------------------------------
         Console.WriteLine("\n--- Part 1: Throughput Evaluation (1,000,000 Version Checks) ---");
 
         var checker = OptimisticConcurrencyChecker.Instance;
@@ -71,9 +57,13 @@ public static class Level07_ScalabilityAndThroughput
         Console.WriteLine($"    - Ops / Second:           {(iterations / elapsed.TotalSeconds):N0} ops/sec");
         Console.WriteLine($"    - Heap Allocations:       {netAllocated} bytes (Zero-Allocation verified!)");
 
-        // -------------------------------------------------------------
+        // Zero-boxing generic CheckToken<TToken> value-type overload
+        var expectedToken = ConcurrencyToken.From("etag-42", "String");
+        var actualToken = ConcurrencyToken.From("etag-42", "String");
+        bool genericTokenMatched = checker.CheckToken<ConcurrencyToken>(expectedToken, actualToken, "ENTITY-1", "ThroughputEntity", out _);
+        Console.WriteLine($"    - Zero-Boxing CheckToken<ConcurrencyToken>: Matched={genericTokenMatched}");
+
         // PART 2: Diagnostic Instrumentation and OpenTelemetry Metrics
-        // -------------------------------------------------------------
         Console.WriteLine("\n--- Part 2: Metrics and Tracing with ConcurrencyDiagnostics ---");
 
         Console.WriteLine($"    - Diagnostic Source Name: '{ConcurrencyDiagnostics.SourceName}' (v{ConcurrencyDiagnostics.Version})");

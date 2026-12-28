@@ -174,5 +174,24 @@ public sealed class SqlServerRowVersionTokenTests
         (t3 >= t1).Should().BeTrue();
         (t1 >= t2).Should().BeTrue();
         (t1 >= t3).Should().BeFalse();
+
+        // Leading zero big-endian magnitude & antisymmetry tie-breaking
+        var mag2Short = SqlServerRowVersionToken.Parse("0x02");
+        var mag2Long = SqlServerRowVersionToken.Parse("0x0000000000000002");
+        var mag256Long = SqlServerRowVersionToken.Parse("0x0000000000000100");
+        var allZero8 = SqlServerRowVersionToken.Parse("0x0000000000000000");
+        SqlServerRowVersionToken defTok = default;
+
+        mag2Long.CompareTo(mag256Long).Should().BeNegative();
+        mag256Long.CompareTo(mag2Long).Should().BePositive();
+        mag2Short.CompareTo(mag256Long).Should().BeNegative();
+        mag2Short.CompareTo(mag2Long).Should().BeNegative();
+        mag2Long.CompareTo(mag2Short).Should().BePositive();
+
+        defTok.CompareTo(defTok).Should().Be(0);
+        defTok.CompareTo(SqlServerRowVersionToken.None).Should().BeNegative();
+        SqlServerRowVersionToken.None.CompareTo(defTok).Should().BePositive();
+        SqlServerRowVersionToken.None.CompareTo(allZero8).Should().BeNegative();
+        allZero8.CompareTo(SqlServerRowVersionToken.None).Should().BePositive();
     }
 }

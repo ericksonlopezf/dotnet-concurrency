@@ -1,6 +1,6 @@
 # Public API Inventory: EricksonLopez.Concurrency
 
-This document serves as the **Authoritative and Exhaustive Public API Inventory** for the **`EricksonLopez.Concurrency`** ecosystem across **.NET 8, .NET 9, and .NET 10**.
+This document serves as the **Authoritative and Exhaustive Public API Inventory** for the **`EricksonLopez.Concurrency`** ecosystem on **.NET 10 LTS** (`net10.0`).
 
 > **Single Source of Truth**:
 > This inventory contains exclusively the types and contracts exported by production projects categorized as **Core Library** and **Infrastructure**. Every code example in the Showcase project, test suite, and technical documentation maps directly to these verified public APIs.
@@ -13,18 +13,18 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 |---|---|---|:---:|
 | `EricksonLopez.Concurrency.Abstractions` | Core Library | `EricksonLopez.Concurrency.Abstractions` | 25 |
 | `EricksonLopez.Concurrency` | Core Library | `EricksonLopez.Concurrency.Controllers`, `.Diagnostics`, `.Resolvers`, `.DependencyInjection` | 9 |
-| `EricksonLopez.Concurrency.AspNetCore` | Infrastructure | `EricksonLopez.Concurrency.AspNetCore.Extensions`, `.Middleware`, `.Models`, `.DependencyInjection` | 7 |
-| `EricksonLopez.Concurrency.Dapper` | Infrastructure | `EricksonLopez.Concurrency.Dapper`, `.DependencyInjection` | 3 |
+| `EricksonLopez.Concurrency.AspNetCore` | Infrastructure | `EricksonLopez.Concurrency.AspNetCore.Extensions`, `.Middleware`, `.Models`, `.DependencyInjection` | 8 |
+| `EricksonLopez.Concurrency.Dapper` | Infrastructure | `EricksonLopez.Concurrency.Dapper`, `.DependencyInjection` | 4 |
 | `EricksonLopez.Concurrency.MariaDb` | Infrastructure | `EricksonLopez.Concurrency.MariaDb`, `.DependencyInjection` | 4 |
 | `EricksonLopez.Concurrency.Mediator` | Infrastructure | `EricksonLopez.Concurrency.Mediator`, `.DependencyInjection` | 4 |
 | `EricksonLopez.Concurrency.MySql` | Infrastructure | `EricksonLopez.Concurrency.MySql`, `.DependencyInjection` | 4 |
 | `EricksonLopez.Concurrency.Oracle` | Infrastructure | `EricksonLopez.Concurrency.Oracle`, `.DependencyInjection` | 5 |
-| `EricksonLopez.Concurrency.PostgreSql` | Infrastructure | `EricksonLopez.Concurrency.PostgreSql`, `.DependencyInjection` | 5 |
+| `EricksonLopez.Concurrency.PostgreSql` | Infrastructure | `EricksonLopez.Concurrency.PostgreSql`, `.DependencyInjection` | 6 |
 | `EricksonLopez.Concurrency.Result` | Infrastructure | `EricksonLopez.Concurrency.Result` | 2 |
 | `EricksonLopez.Concurrency.Sqlite` | Infrastructure | `EricksonLopez.Concurrency.Sqlite`, `.DependencyInjection` | 2 |
 | `EricksonLopez.Concurrency.SqlServer` | Infrastructure | `EricksonLopez.Concurrency.SqlServer`, `.DependencyInjection` | 5 |
 | `EricksonLopez.Concurrency.Testing` | Infrastructure | `EricksonLopez.Concurrency.Testing` | 5 |
-| **Grand Total** | | | **80 Public Types** |
+| **Grand Total** | | | **83 Public Types** |
 
 ---
 
@@ -52,7 +52,7 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 | `IConcurrencyAware` | `EricksonLopez.Concurrency.Abstractions` | Contract for entities or DTOs encapsulating an `IConcurrencyToken`. | `IConcurrencyToken` | RESTful resources and entities using opaque tokens or ETags. | Basic | Yes (Levels 03, 04, 11) |
 | `ConcurrencyConflictClassification` | `EricksonLopez.Concurrency.Abstractions` | Operational classification enum (`Transient`, `Retryable`, `NonRetryable`, `StaleState`, `Fatal`). | None | Resilience policies, automated retry decisions, and HTTP status codes. | Basic | Yes (Levels 01, 02, 06, 10) |
 | `ConcurrencyConflictType` | `EricksonLopez.Concurrency.Abstractions` | Technical conflict nature enum (`VersionMismatch`, `TokenMismatch`, `StateDeleted`, `Deadlock`, etc.). | None | Telemetry, monitoring, and error root cause analysis. | Basic | Yes (Levels 01, 06, 10, 11) |
-| `ConflictResolutionStrategy` | `EricksonLopez.Concurrency.Abstractions` | Conflict resolution action enum (`None`, `Reject`, `MergeDomainSpecific`, `LastWriteWinsExplicit`, `RefreshAndRetry`). | None | Configuring arbitration policies in `ConcurrencyOptions`. | Basic | Yes (Levels 02, 08, 11) |
+| `ConflictResolutionStrategy` | `EricksonLopez.Concurrency.Abstractions` | Conflict resolution action enum (`Reject`, `MergeDomainSpecific`, `LastWriteWinsExplicit`, `RefreshAndRetry`). | None | Configuring arbitration policies in `ConcurrencyOptions`. | Basic | Yes (Levels 02, 08, 11) |
 | `ExpectedVersionKind` | `EricksonLopez.Concurrency.Abstractions` | Precondition discriminator enum (`Any`, `New`, `Exists`, `Specific`). | None | Internal precondition evaluation in `ExpectedVersion`. | Basic | Yes (Level 03) |
 | `ConcurrencyException` | `EricksonLopez.Concurrency.Abstractions` | Specialized domain exception thrown when an unresolvable concurrency conflict occurs. | `ConcurrencyConflict` | Caught by HTTP middleware for automatic RFC 7807 (409) translation. | Intermediate | Yes (Levels 06, 10, 11) |
 | `ConcurrencyTokenMismatchException` | `EricksonLopez.Concurrency.Abstractions` | Typed exception thrown upon token or ETag header mismatch. | `IConcurrencyToken` | Strict validation in HTTP transport layers or REST endpoints. | Intermediate | Yes (Level 06) |
@@ -65,8 +65,8 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 | Type | Namespace | Responsibility | Dependencies | Use Cases | Complexity | Showcase Example |
 |---|---|---|---|---|:---:|:---:|
 | `ConcurrencyController` | `EricksonLopez.Concurrency.Controllers` | Production implementation of `IConcurrencyController` with striped lock pooling, timeouts, and OpenTelemetry instrumentation. | `IConcurrencyChecker`, `ConcurrencyOptions` | In-memory verification, CAS mutual exclusion, and state synchronization in domain services. | Intermediate | Yes (Levels 01, 02, 05, 10) |
-| `OptimisticConcurrencyChecker` | `EricksonLopez.Concurrency.Controllers` | Thread-safe, zero-allocation singleton implementation of `IConcurrencyChecker`. | None | Ultra-fast in-memory version and token evaluations (~1.14 ns). | Basic | Yes (Levels 02, 03, 07) |
-| `ConcurrencyOptions` | `EricksonLopez.Concurrency.DependencyInjection` | Configuration options model (`DefaultResolutionStrategy`, `DefaultMaxAcquisitionTimeout`, `DefaultMaxExecutionTimeout`, etc.). | `ConflictResolutionStrategy` | Customizing global engine behavior, lock timeouts, and diagnostics. | Basic | Yes (Level 02) |
+| `OptimisticConcurrencyChecker` | `EricksonLopez.Concurrency.Controllers` | Thread-safe, zero-allocation singleton implementation of `IConcurrencyChecker`. | None | Ultra-fast in-memory version checks (`0.5336 ns`, `0 B` allocation) and token checks (`22.8653 ns`, `64 B` polymorphic `IConcurrencyToken` boxing on `.NET 10.0.12`). | Basic | Yes (Levels 02, 03, 07) |
+| `ConcurrencyOptions` | `EricksonLopez.Concurrency.DependencyInjection` | Configuration options model (`DefaultResolutionStrategy`, `DefaultMaxAcquisitionTimeout`, `DefaultMaxExecutionTimeout`, `StripeCount`, `MaxPooledLocks`, etc.). | `ConflictResolutionStrategy` | Customizing global engine behavior, lock timeouts, lock pooling, and diagnostics. | Basic | Yes (Level 02) |
 | `ConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.DependencyInjection` | Extension methods for `IServiceCollection` (`AddEricksonLopezConcurrency`, `AddConflictResolver`). | `IServiceCollection` | Dependency injection configuration in application composition roots. | Basic | Yes (Levels 01, 02, 10) |
 | `ConcurrencyDiagnostics` | `EricksonLopez.Concurrency.Diagnostics` | Provides `ActivitySource`, `Meter`, histograms, and counters for OpenTelemetry distributed tracing. | `System.Diagnostics` | Emitting conflict rates, durations, and resolution outcomes. | Intermediate | Yes (Levels 07, 11) |
 | `RejectConflictResolver<TEntity>` | `EricksonLopez.Concurrency.Resolvers` | Default resolver that rejects all conflicts strictly. | `IConcurrencyConflictResolver<TEntity>` | Default strategy for systems requiring strict consistency. | Basic | Yes (Level 08) |
@@ -84,6 +84,7 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 | `ConcurrencyConflictMiddleware` | `EricksonLopez.Concurrency.AspNetCore.Middleware` | Pipeline middleware intercepting `ConcurrencyException` and emitting RFC 7807 / RFC 9457 HTTP 409 Conflict. | `RequestDelegate` | Global handling of concurrency collisions in HTTP pipelines. | Intermediate | Yes (Level 11) |
 | `ConcurrencyMiddlewareExtensions` | `EricksonLopez.Concurrency.AspNetCore.Extensions` | Extension `UseConcurrencyConflictHandling()` enabling the middleware on `IApplicationBuilder`. | `IApplicationBuilder` | Configuring the HTTP middleware pipeline in `Program.cs`. | Basic | Yes (Level 11) |
 | `ConcurrencyProblemDetails` | `EricksonLopez.Concurrency.AspNetCore.Models` | Strongly typed model extending `ProblemDetails` with entity metadata, versions, and conflict classifications. | `ProblemDetails` | Standardized RESTful error responses for concurrency conflicts. | Basic | Yes (Level 10) |
+| `ConcurrencyProblemDetailsJsonContext` | `EricksonLopez.Concurrency.AspNetCore.Models` | Source-generated `JsonSerializerContext` enabling Native AOT serialization of `ConcurrencyProblemDetails`. | `JsonSerializerContext` | Trim-safe and Native AOT-safe RFC 7807 JSON responses. | Basic | Yes (Levels 02, 10, 11) |
 | `ConcurrencyConflictHttpResult` | `EricksonLopez.Concurrency.AspNetCore.Extensions` | Custom `IResult` implementation for ASP.NET Core Minimal API endpoints. | `IResult`, `ConcurrencyProblemDetails` | Direct, zero-exception conflict responses in Minimal APIs. | Intermediate | Yes (Level 11) |
 | `ConcurrencyResultExtensions` | `EricksonLopez.Concurrency.AspNetCore.Extensions` | Extension methods for `IResultExtensions` (`Results.Extensions.ConcurrencyConflict`). | `IResultExtensions` | Fluent return of conflict HTTP results in Minimal APIs. | Basic | Yes (Level 11) |
 | `ConcurrencyHttpExtensions` | `EricksonLopez.Concurrency.AspNetCore.Extensions` | Helpers for extracting and injecting `ETag`, `If-Match`, and `If-None-Match` in HTTP requests/responses. | `HttpRequest`, `HttpResponse` | Bi-directional mapping between HTTP headers and `ConcurrencyToken`. | Basic | Yes (Level 11) |
@@ -96,7 +97,8 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 |---|---|---|---|---|:---:|:---:|
 | `ConcurrencyDapperExtensions` | `EricksonLopez.Concurrency.Dapper` | Extension methods on `IDbConnection` for zero-roundtrip conditional updates (`ExecuteOptimisticAsync`). | `IDbConnection`, `Dapper` | Atomic relational database writes without preceding `SELECT` queries. | Intermediate | Yes (Level 04) |
 | `OptimisticUpdateBuilder` | `EricksonLopez.Concurrency.Dapper` | Builder for generating parameterized SQL: `UPDATE ... WHERE id = @Id AND version = @ExpectedVersion`. | None | Dynamic conditional SQL generation with multi-tenant partitioning support. | Intermediate | Yes (Levels 04, 10) |
-| `DapperConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.Dapper.DependencyInjection` | Method `AddEricksonLopezConcurrencyDapper()` registering Dapper type handlers. | `IServiceCollection` | Transparent mapping of `ConcurrencyVersion` and `ConcurrencyToken` in Dapper. | Basic | Yes (Level 02) |
+| `UInt32BigIntTypeHandler` | `EricksonLopez.Concurrency.Dapper` | Dapper `SqlMapper.TypeHandler<uint>` binding `uint` parameters as `DbType.Int64` (`BIGINT`) with checked overflow parsing. | `SqlMapper.TypeHandler<uint>` | Binding 32-bit unsigned tokens such as PostgreSQL `xmin` safely through ADO.NET providers. | Intermediate | Yes (Level 04) |
+| `DapperConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.Dapper.DependencyInjection` | Method `AddEricksonLopezConcurrencyDapper()` registering `UInt32BigIntTypeHandler.Instance` in Dapper's global `SqlMapper`. | `IServiceCollection` | Startup registration of `uint` to `BIGINT` Dapper parameter mapping. | Basic | Yes (Level 02) |
 
 ---
 
@@ -106,8 +108,8 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 |---|---|---|---|---|:---:|:---:|
 | `MariaDbConcurrencyErrorClassifier` | `EricksonLopez.Concurrency.MariaDb` | Classifies MariaDB errors (deadlock 1213, timeout 1205, duplicate key 1062) into `ConcurrencyConflict`. | `Exception` | Intercepting MariaDB persistence exceptions and mapping to operational classifications. | Intermediate | Yes (Level 06) |
 | `MariaDbLockExtensions` | `EricksonLopez.Concurrency.MariaDb` | Methods `WithMariaDbLock()` and `WithMariaDbLockWait(seconds)` for generating lock clauses. | `string` | Controlled pessimistic row locking with wait timeouts in MariaDB. | Intermediate | Yes (Levels 09, 11) |
-| `MariaDbLockMode` | `EricksonLopez.Concurrency.MariaDb` | Enum defining MariaDB locking modes (`ForUpdate`, `ForUpdateNoWait`, `ForUpdateWait`, `LockInShareMode`). | None | Strongly typed lock clause selection in MariaDB queries. | Basic | Yes (Levels 09, 11) |
-| `MariaDbConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.MariaDb.DependencyInjection` | Extension `AddEricksonLopezConcurrencyMariaDb()` registering the classifier in DI. | `IServiceCollection` | Configuring MariaDB support in DI container. | Basic | Yes (Level 02) |
+| `MariaDbLockMode` | `EricksonLopez.Concurrency.MariaDb` | Enum defining MariaDB locking modes (`ForUpdate`, `ForUpdateNowait`, `ForUpdateSkipLocked`, `LockInShareMode`). | None | Strongly typed lock clause selection in MariaDB queries. | Basic | Yes (Levels 09, 11) |
+| `MariaDbConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.MariaDb.DependencyInjection` | Placeholder composition-root extension `AddEricksonLopezConcurrencyMariaDb()` (static classifiers require no DI state). | `IServiceCollection` | Uniform composition-root fluent chaining. | Basic | Yes (Level 02) |
 
 ---
 
@@ -128,8 +130,8 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 |---|---|---|---|---|:---:|:---:|
 | `MySqlConcurrencyErrorClassifier` | `EricksonLopez.Concurrency.MySql` | Classifies native MySQL errors (1213 Deadlock, 1205 Lock Timeout, 1062 Duplicate Key). | `Exception` | Translating MySqlConnector numeric error codes into structured `ConcurrencyConflict`. | Intermediate | Yes (Level 06) |
 | `MySqlLockExtensions` | `EricksonLopez.Concurrency.MySql` | Extension `WithMySqlLock(MySqlLockMode)` injecting locking clauses into SQL statements. | `string` | Safe pessimistic queries with `FOR UPDATE NOWAIT` or `SKIP LOCKED`. | Intermediate | Yes (Level 09) |
-| `MySqlLockMode` | `EricksonLopez.Concurrency.MySql` | Enum defining MySQL lock modes (`ForUpdate`, `ForUpdateNoWait`, `ForUpdateSkipLocked`, `ForShare`). | None | Selecting pessimistic lock syntax in MySQL 8+. | Basic | Yes (Level 09) |
-| `MySqlConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.MySql.DependencyInjection` | Extension `AddEricksonLopezConcurrencyMySql()` registering the classifier in DI. | `IServiceCollection` | Configuring MySQL in the composition root. | Basic | Yes (Level 02) |
+| `MySqlLockMode` | `EricksonLopez.Concurrency.MySql` | Enum defining MySQL lock modes (`ForUpdate`, `ForUpdateNowait`, `ForUpdateSkipLocked`, `ForShare`). | None | Selecting pessimistic lock syntax in MySQL 8+. | Basic | Yes (Level 09) |
+| `MySqlConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.MySql.DependencyInjection` | Placeholder composition-root extension `AddEricksonLopezConcurrencyMySql()` (static classifiers require no DI state). | `IServiceCollection` | Uniform composition-root fluent chaining. | Basic | Yes (Level 02) |
 
 ---
 
@@ -139,9 +141,9 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 |---|---|---|---|---|:---:|:---:|
 | `OracleConcurrencyErrorClassifier` | `EricksonLopez.Concurrency.Oracle` | Classifies Oracle errors (ORA-00060 Deadlock, ORA-00054 Resource Busy, ORA-08177 Serialization). | `Exception` | Intercepting Oracle ORA exceptions and mapping to transient conflicts. | Intermediate | Yes (Levels 06, 11) |
 | `OracleLockExtensions` | `EricksonLopez.Concurrency.Oracle` | Extensions `WithOracleLock()` and `WithOracleLockWait(seconds)` generating Oracle lock syntax. | `string` | Injecting `FOR UPDATE WAIT n` or `FOR UPDATE NOWAIT` into Oracle SQL. | Intermediate | Yes (Levels 09, 11) |
-| `OracleLockMode` | `EricksonLopez.Concurrency.Oracle` | Enum defining Oracle locking modes (`ForUpdate`, `ForUpdateNoWait`, `ForUpdateWait`, `ForUpdateSkipLocked`). | None | Strongly typed pessimistic locking options for Oracle Database. | Basic | Yes (Levels 09, 11) |
+| `OracleLockMode` | `EricksonLopez.Concurrency.Oracle` | Enum defining Oracle locking modes (`ForUpdate`, `ForUpdateNowait`, `ForUpdateSkipLocked`). | None | Strongly typed pessimistic locking options for Oracle Database. | Basic | Yes (Levels 09, 11) |
 | `OracleRowScnToken` | `EricksonLopez.Concurrency.Oracle` | Record struct modeling the `ORA_ROWSCN` 64-bit System Change Number pseudo-column. | `IConcurrencyToken` | Native optimistic concurrency in Oracle without adding custom version columns. | Intermediate | Yes (Level 09) |
-| `OracleConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.Oracle.DependencyInjection` | Extension `AddEricksonLopezConcurrencyOracle()` registering the classifier in DI. | `IServiceCollection` | Registering Oracle support in DI. | Basic | Yes (Level 02) |
+| `OracleConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.Oracle.DependencyInjection` | Placeholder composition-root extension `AddEricksonLopezConcurrencyOracle()` (static classifiers require no DI state). | `IServiceCollection` | Uniform composition-root fluent chaining. | Basic | Yes (Level 02) |
 
 ---
 
@@ -151,9 +153,10 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 |---|---|---|---|---|:---:|:---:|
 | `PostgreSqlConcurrencyErrorClassifier` | `EricksonLopez.Concurrency.PostgreSql` | Classifies PostgreSQL SQLSTATE codes (`40001` serialization, `40P01` deadlock, `55P03` lock unavailable). | `PostgresException` | Detecting transient collisions in PostgreSQL transactions. | Intermediate | Yes (Level 06) |
 | `PostgreSqlLockExtensions` | `EricksonLopez.Concurrency.PostgreSql` | Extension `WithLock(PostgreSqlLockMode)` appending `FOR UPDATE` clauses to SQL. | `string` | Row-level locking and pessimistic concurrency in PostgreSQL. | Intermediate | Yes (Levels 09, 11) |
-| `PostgreSqlLockMode` | `EricksonLopez.Concurrency.PostgreSql` | Enum defining lock modes (`ForUpdate`, `ForNoKeyUpdate`, `ForShare`, `ForKeyShare`, `SkipLocked`, etc.). | None | Fine-grained row locking level configuration in PostgreSQL. | Basic | Yes (Levels 09, 11) |
+| `PostgreSqlLockMode` | `EricksonLopez.Concurrency.PostgreSql` | Enum defining lock modes (`ForUpdate`, `ForUpdateNoWait`, `ForUpdateSkipLocked`, `ForNoKeyUpdate`, `ForShare`). | None | Fine-grained row locking level configuration in PostgreSQL. | Basic | Yes (Levels 09, 11) |
 | `XminConcurrencyToken` | `EricksonLopez.Concurrency.PostgreSql` | Record struct modeling the hidden system `xmin` 32-bit transaction ID column. | `IConcurrencyToken` | Detecting row modifications in PostgreSQL without schema alterations. | Intermediate | Yes (Level 09) |
-| `PostgreSqlConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.PostgreSql.DependencyInjection` | Extension `AddEricksonLopezConcurrencyPostgreSql()` registering the classifier in DI. | `IServiceCollection` | Dependency injection for Npgsql-based projects. | Basic | Yes (Level 02) |
+| `RowVersionTypeHandler` | `EricksonLopez.Concurrency.PostgreSql` | Static helper mapping `uint` / `XminConcurrencyToken` to `IDbDataParameter` (`DbType.Int64`) with checked `uint` hydration. | `XminConcurrencyToken` | Direct ADO.NET `xmin` parameter binding and scalar conversion in PostgreSQL. | Intermediate | Yes (Level 09) |
+| `PostgreSqlConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.PostgreSql.DependencyInjection` | Placeholder composition-root extension `AddEricksonLopezConcurrencyPostgreSql()` (static classifiers require no DI state). | `IServiceCollection` | Uniform composition-root fluent chaining. | Basic | Yes (Level 02) |
 
 ---
 
@@ -182,8 +185,8 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 | `SqlServerErrorClassifier` | `EricksonLopez.Concurrency.SqlServer` | Classifies SQL Server error codes (1205 Deadlock, 3960 Snapshot Conflict, 1222 Lock Timeout). | `SqlException` | Intercepting collisions and deadlocks in Microsoft SQL Server / Azure SQL. | Intermediate | Yes (Levels 06, 11) |
 | `SqlServerLockExtensions` | `EricksonLopez.Concurrency.SqlServer` | Extension `WithSqlServerTableHint(SqlServerLockMode)` injecting table hints such as `UPDLOCK, ROWLOCK`. | `string` | Preventing deadlocks in SQL Server via optimized T-SQL table hints. | Intermediate | Yes (Level 09) |
 | `SqlServerLockMode` | `EricksonLopez.Concurrency.SqlServer` | Enum with hint combinations (`UpdLockRowLock`, `UpdLockRowLockNowait`, `XLockRowLock`, etc.). | None | Selecting concurrency hints in T-SQL queries. | Basic | Yes (Level 09) |
-| `SqlServerRowVersionToken` | `EricksonLopez.Concurrency.SqlServer` | Record struct encapsulating 8-byte binary `ROWVERSION` / `TIMESTAMP` columns with in-memory comparison. | `IConcurrencyToken` | Transparent synchronization with SQL Server automatic `ROWVERSION` columns. | Intermediate | Yes (Levels 09, 11) |
-| `SqlServerConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.SqlServer.DependencyInjection` | Extension `AddEricksonLopezConcurrencySqlServer()` registering the classifier in DI. | `IServiceCollection` | Configuring SQL Server support in DI. | Basic | Yes (Level 02) |
+| `SqlServerRowVersionToken` | `EricksonLopez.Concurrency.SqlServer` | Readonly struct encapsulating binary `ROWVERSION` / `TIMESTAMP` values with defensive `byte[]` copy and numeric magnitude comparison. | `IConcurrencyToken` | Transparent synchronization with SQL Server automatic `ROWVERSION` columns. | Intermediate | Yes (Levels 09, 11) |
+| `SqlServerConcurrencyServiceCollectionExtensions` | `EricksonLopez.Concurrency.SqlServer.DependencyInjection` | Placeholder composition-root extension `AddEricksonLopezConcurrencySqlServer()` (static classifiers require no DI state). | `IServiceCollection` | Uniform composition-root fluent chaining. | Basic | Yes (Level 02) |
 
 ---
 
@@ -201,8 +204,8 @@ This document serves as the **Authoritative and Exhaustive Public API Inventory*
 
 ## 🎯 Coverage & Integrity Summary
 
-- **Total Public Elements Discovered**: 80
-- **Total Public Elements Covered in Showcase**: 80 (100% Coverage)
+- **Total Public Elements Discovered**: 83
+- **Total Public Elements Covered Across Showcase & Verification Suites**: 83 (100% Coverage)
 - **Fictitious or Invented APIs**: 0 (0% Fictitious Code)
 - **Obsolete or Non-Existent APIs**: 0
 

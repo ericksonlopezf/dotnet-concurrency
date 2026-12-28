@@ -59,12 +59,24 @@ public sealed class ConcurrencyHttpExtensionsTests
         var context6 = new DefaultHttpContext();
         context6.Request.Headers[HeaderNames.IfMatch] = "unopened-quote\"";
         context6.Request.GetExpectedConcurrencyToken()!.Value.Value.Should().Be("unopened-quote\"");
+
+        // Multiple comma-separated ETags must not slice across inner quotes
+        var context7 = new DefaultHttpContext();
+        context7.Request.Headers[HeaderNames.IfMatch] = "\"1\", \"2\"";
+        context7.Request.GetExpectedConcurrencyToken()!.Value.Value.Should().Be("\"1\", \"2\"");
+
+        var context8 = new DefaultHttpContext();
+        context8.Request.Headers[HeaderNames.IfMatch] = "W/\"1\", W/\"2\"";
+        context8.Request.GetExpectedConcurrencyToken()!.Value.Value.Should().Be("W/\"1\", W/\"2\"");
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
+    [InlineData("\"")]
+    [InlineData("W/\"")]
+    [InlineData("w/\"")]
     [InlineData("\"\"")]
     [InlineData("W/\"\"")]
     public void GetExpectedConcurrencyToken_EmptyOrInvalidHeaders_ShouldReturnNull(string? headerValue)
@@ -96,6 +108,14 @@ public sealed class ConcurrencyHttpExtensionsTests
 
         ExpectedVersion? version = context.Request.GetExpectedConcurrencyVersion();
         version.Should().Be(ExpectedVersion.Specific(42));
+
+        var wildcardIfMatch = new DefaultHttpContext();
+        wildcardIfMatch.Request.Headers[HeaderNames.IfMatch] = "*";
+        wildcardIfMatch.Request.GetExpectedConcurrencyVersion().Should().Be(ExpectedVersion.Exists);
+
+        var wildcardIfNoneMatch = new DefaultHttpContext();
+        wildcardIfNoneMatch.Request.Headers[HeaderNames.IfNoneMatch] = "*";
+        wildcardIfNoneMatch.Request.GetExpectedConcurrencyVersion().Should().Be(ExpectedVersion.New);
     }
 
     [Theory]
@@ -153,6 +173,28 @@ public sealed class ConcurrencyHttpExtensionsTests
 
         context.Response.SetConcurrencyETag(emptyToken);
         context.Response.Headers.Should().NotContainKey(HeaderNames.ETag);
+
+        context.Response.SetConcurrencyETag(ConcurrencyToken.None);
+        context.Response.Headers.Should().NotContainKey(HeaderNames.ETag);
+    }
+
+    [Theory]
+    [InlineData("bad\"quote")]
+    [InlineData("crlf\r\ninject")]
+    [InlineData("del\u007Fchar")]
+    [InlineData("ctrl\u001Fchar")]
+    public void SetConcurrencyETag_InvalidControlOrQuoteCharacters_ShouldThrowArgumentException(string invalid)
+    {
+        var context = new DefaultHttpContext();
+        Action act1 = () => context.Response.SetConcurrencyETag(ConcurrencyToken.From(invalid));
+        act1.Should().Throw<ArgumentException>();
+
+        Action act2 = () => context.Response.SetConcurrencyETag((IConcurrencyToken)new StubToken(invalid));
+        act2.Should().Throw<ArgumentException>();
+
+        // Boundary valid printable ASCII characters 0x20 (' ') and 0x7E ('~') must succeed
+        context.Response.SetConcurrencyETag(ConcurrencyToken.From(" ~valid~ "), isWeak: false);
+        context.Response.Headers[HeaderNames.ETag].ToString().Should().Be("\" ~valid~ \"");
     }
 
     [Fact]
@@ -193,5 +235,21 @@ public sealed class ConcurrencyHttpExtensionsTests
         var ctx8 = new DefaultHttpContext();
         ctx8.Response.SetConcurrencyETag(400L, isWeak: false);
         ctx8.Response.Headers[HeaderNames.ETag].ToString().Should().Be("\"400\"");
+
+        var ctxInvalid = new DefaultHttpContext();
+        Action invalidQuote = () => ctxInvalid.Response.SetConcurrencyETag(ConcurrencyToken.From("bad\"quote"));
+        invalidQuote.Should().Throw<ArgumentException>()
+            .WithParameterName("token")
+            .WithMessage("*invalid HTTP ETag characters*");
+
+        Action invalidCrlf = () => ctxInvalid.Response.SetConcurrencyETag(ConcurrencyToken.From("bad\r\nheader"));
+        invalidCrlf.Should().Throw<ArgumentException>()
+            .WithParameterName("token")
+            .WithMessage("*invalid HTTP ETag characters*");
+
+        Action invalidDel = () => ctxInvalid.Response.SetConcurrencyETag(ConcurrencyToken.From("bad\u007Fdel"));
+        invalidDel.Should().Throw<ArgumentException>()
+            .WithParameterName("token")
+            .WithMessage("*invalid HTTP ETag characters*");
     }
 }

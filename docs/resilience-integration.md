@@ -10,12 +10,12 @@ The responsibility split is strictly enforced:
 
 ```mermaid
 flowchart TD
-    Conc[Concurrency Engine] --> Conflict[ConcurrencyConflict Record]
-    Conflict --> Classify{Classification}
-    Classify -->|Transient / Deadlock / 40001| Resil[Resilience Policy: Exponential Backoff Retry]
-    Classify -->|StaleState / VersionMismatch| AbortClient[Return HTTP 409 Conflict to User]
-    Classify -->|NonRetryable / StateDeleted| FailPermanent[Return Permanent Business Error]
-    Classify -->|Fatal / DataCorruption| AlertOps[Alert Operations / Abort]
+    Conc["Concurrency Engine"] --> Conflict["ConcurrencyConflict Record"]
+    Conflict --> Classify{"Classification"}
+    Classify -->|"Transient / Deadlock / 40001"| Resil["Resilience Policy: Exponential Backoff Retry"]
+    Classify -->|"StaleState / VersionMismatch"| AbortClient["Return HTTP 409 Conflict to User"]
+    Classify -->|"NonRetryable / StateDeleted"| FailPermanent["Return Permanent Business Error"]
+    Classify -->|"Fatal / DataCorruption"| AlertOps["Alert Operations / Abort"]
 ```
 
 ---

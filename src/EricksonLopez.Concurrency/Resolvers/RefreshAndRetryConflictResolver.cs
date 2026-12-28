@@ -26,8 +26,8 @@ public sealed class RefreshAndRetryConflictResolver<TEntity> : IConcurrencyConfl
     /// <param name="refreshDelegate">An asynchronous delegate that retrieves the latest persistent state for a given entity identifier.</param>
     /// <param name="maxRetries">The maximum number of reload attempts permitted. Must be at least 1.</param>
     /// <param name="retryDelayProvider">An optional delegate supplying a backoff delay based on the current retry attempt (1-based).</param>
-    /// <exception cref="ArgumentNullException"><paramref name="refreshDelegate"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxRetries"/> is less than 1</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="refreshDelegate"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxRetries"/> is less than 1.</exception>
     public RefreshAndRetryConflictResolver(
         Func<string, CancellationToken, ValueTask<TEntity?>> refreshDelegate,
         int maxRetries = 3,
@@ -52,8 +52,8 @@ public sealed class RefreshAndRetryConflictResolver<TEntity> : IConcurrencyConfl
     /// <param name="reapplyDelegate">A delegate that re-applies local changes onto the freshly reloaded state.</param>
     /// <param name="maxRetries">The maximum number of reload attempts permitted. Must be at least 1.</param>
     /// <param name="retryDelayProvider">An optional delegate supplying a backoff delay based on the current retry attempt (1-based).</param>
-    /// <exception cref="ArgumentNullException"><paramref name="refreshDelegate"/> or <paramref name="reapplyDelegate"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxRetries"/> is less than 1</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="refreshDelegate"/> or <paramref name="reapplyDelegate"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxRetries"/> is less than 1.</exception>
     public RefreshAndRetryConflictResolver(
         Func<string, CancellationToken, ValueTask<TEntity?>> refreshDelegate,
         Func<TEntity, TEntity, TEntity> reapplyDelegate,
@@ -84,6 +84,8 @@ public sealed class RefreshAndRetryConflictResolver<TEntity> : IConcurrencyConfl
     public Func<int, TimeSpan>? RetryDelayProvider => _retryDelayProvider;
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException"><paramref name="proposedEntity"/> or <paramref name="conflict"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> has been canceled.</exception>
     public async ValueTask<ConflictResolution<TEntity>> ResolveAsync(
         TEntity proposedEntity,
         TEntity? currentDatabaseEntity,
@@ -137,8 +139,9 @@ public sealed class RefreshAndRetryConflictResolver<TEntity> : IConcurrencyConfl
         string entityId,
         CancellationToken cancellationToken)
     {
-        for (int attempt = 1; attempt <= _maxRetries; attempt++)
+        for (int i = 0; i < _maxRetries; i++)
         {
+            int attempt = i + 1;
             cancellationToken.ThrowIfCancellationRequested();
 
             TEntity? state = await _refreshDelegate(entityId, cancellationToken).ConfigureAwait(false);

@@ -7,6 +7,10 @@ namespace EricksonLopez.Concurrency.Abstractions;
 /// <summary>
 /// Represents an immutable, zero-allocation strongly-typed numeric concurrency version.
 /// </summary>
+/// <remarks>
+/// An uninitialized <see langword="default"/>(<see cref="ConcurrencyVersion"/>) value has <see cref="Value"/> equal to <c>0</c>
+/// and <see cref="IsNone"/> equal to <see langword="true"/>, equivalent to <see cref="None"/>.
+/// </remarks>
 public readonly record struct ConcurrencyVersion : IComparable<ConcurrencyVersion>, IComparable, ISpanFormattable, ISpanParsable<ConcurrencyVersion>, IParsable<ConcurrencyVersion>
 {
     /// <summary>
@@ -28,7 +32,7 @@ public readonly record struct ConcurrencyVersion : IComparable<ConcurrencyVersio
     /// Initializes a new instance of the <see cref="ConcurrencyVersion"/> struct with the specified numeric value.
     /// </summary>
     /// <param name="value">The non-negative numeric version value.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative.</exception>
     public ConcurrencyVersion(long value)
     {
         if (value < 0)
@@ -44,13 +48,14 @@ public readonly record struct ConcurrencyVersion : IComparable<ConcurrencyVersio
     /// </summary>
     /// <param name="value">The 64-bit integer representing the version value.</param>
     /// <returns>A new <see cref="ConcurrencyVersion"/> configured with the specified numeric value.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative.</exception>
     public static ConcurrencyVersion From(long value) => new(value);
 
     /// <summary>
     /// Returns the next sequential concurrency version.
     /// </summary>
     /// <returns>A new <see cref="ConcurrencyVersion"/> incremented by 1.</returns>
-    /// <exception cref="OverflowException">The incremented version exceeds <see cref="long.MaxValue"/></exception>
+    /// <exception cref="OverflowException">The incremented version exceeds <see cref="long.MaxValue"/>.</exception>
     public ConcurrencyVersion Next() => checked(new ConcurrencyVersion(Value + 1));
 
     /// <summary>
@@ -62,7 +67,7 @@ public readonly record struct ConcurrencyVersion : IComparable<ConcurrencyVersio
     public int CompareTo(ConcurrencyVersion other) => Value.CompareTo(other.Value);
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="ConcurrencyVersion"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="ConcurrencyVersion"/>.</exception>
     public int CompareTo(object? obj)
     {
         if (obj is null)
@@ -90,7 +95,7 @@ public readonly record struct ConcurrencyVersion : IComparable<ConcurrencyVersio
     /// </summary>
     /// <param name="value">The 64-bit integer version value to convert.</param>
     /// <returns>A new <see cref="ConcurrencyVersion"/> instance with the specified numeric value.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative.</exception>
     public static explicit operator ConcurrencyVersion(long value) => new(value);
 
     /// <summary>
@@ -200,7 +205,7 @@ public readonly record struct ConcurrencyVersion : IComparable<ConcurrencyVersio
     /// </summary>
     /// <param name="s">The span of characters to parse.</param>
     /// <returns>The parsed <see cref="ConcurrencyVersion"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in the correct format or represents a negative value</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in the correct format or represents a negative value.</exception>
     public static ConcurrencyVersion Parse(ReadOnlySpan<char> s) =>
         Parse(s, CultureInfo.InvariantCulture);
 
@@ -210,7 +215,7 @@ public readonly record struct ConcurrencyVersion : IComparable<ConcurrencyVersio
     /// <param name="s">The span of characters to parse.</param>
     /// <param name="provider">An object that provides culture-specific formatting information.</param>
     /// <returns>The parsed <see cref="ConcurrencyVersion"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in the correct format or represents a negative value</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in the correct format or represents a negative value.</exception>
     public static ConcurrencyVersion Parse(ReadOnlySpan<char> s, IFormatProvider? provider)
     {
         if (TryParse(s, provider, out ConcurrencyVersion result))
@@ -226,8 +231,8 @@ public readonly record struct ConcurrencyVersion : IComparable<ConcurrencyVersio
     /// </summary>
     /// <param name="s">The string to parse.</param>
     /// <returns>The parsed <see cref="ConcurrencyVersion"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/></exception>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in the correct format or represents a negative value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in the correct format or represents a negative value.</exception>
     public static ConcurrencyVersion Parse(string s) =>
         Parse(s, CultureInfo.InvariantCulture);
 
@@ -237,8 +242,8 @@ public readonly record struct ConcurrencyVersion : IComparable<ConcurrencyVersio
     /// <param name="s">The string to parse.</param>
     /// <param name="provider">An object that provides culture-specific formatting information.</param>
     /// <returns>The parsed <see cref="ConcurrencyVersion"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/></exception>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in the correct format or represents a negative value</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in the correct format or represents a negative value.</exception>
     public static ConcurrencyVersion Parse(string s, IFormatProvider? provider)
     {
         ArgumentNullException.ThrowIfNull(s);

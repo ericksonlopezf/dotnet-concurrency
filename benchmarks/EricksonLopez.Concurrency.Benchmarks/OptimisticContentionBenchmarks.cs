@@ -8,12 +8,15 @@ using EricksonLopez.Concurrency.Controllers;
 namespace EricksonLopez.Concurrency.Benchmarks;
 
 [MemoryDiagnoser]
-public sealed class OptimisticContentionBenchmarks : System.IDisposable
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "BenchmarkDotNet disposes resources via [GlobalCleanup] and requires unsealed benchmark classes.")]
+public class OptimisticContentionBenchmarks
 {
-    public sealed class ContendedAccount : IVersionedEntity
+    public sealed class ContendedAccount : IMutableVersionedEntity
     {
         public string Id { get; init; } = "acc-1001";
+
         public decimal Balance { get; set; } = 1000m;
+
         public long Version { get; set; } = 1;
     }
 
@@ -68,6 +71,10 @@ public sealed class OptimisticContentionBenchmarks : System.IDisposable
         return successCount;
     }
 
+    /// <summary>
+    /// Evaluates failed version preconditions to measure conflict detection overhead.
+    /// </summary>
+    /// <returns><see langword="true"/> if the version check succeeded; otherwise, <see langword="false"/>.</returns>
     [Benchmark]
     public bool VersionPreconditionMismatchEvaluation()
     {
@@ -78,9 +85,9 @@ public sealed class OptimisticContentionBenchmarks : System.IDisposable
         return checker.CheckVersion(expected, actual, "acc-1001", "ContendedAccount", out _);
     }
 
-    public void Dispose()
+    [GlobalCleanup]
+    public void Cleanup()
     {
         _controller.Dispose();
-        System.GC.SuppressFinalize(this);
     }
 }

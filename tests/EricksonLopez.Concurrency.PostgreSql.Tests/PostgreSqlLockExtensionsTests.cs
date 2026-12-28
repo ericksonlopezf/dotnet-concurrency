@@ -54,5 +54,22 @@ public sealed class PostgreSqlLockExtensionsTests
         sqlWithoutSemicolon.WithLock(PostgreSqlLockMode.ForShare).Should().Be("SELECT * FROM accounts WHERE id = @Id FOR SHARE;");
         sqlWithoutSemicolon.WithLock(PostgreSqlLockMode.ForNoKeyUpdate).Should().Be("SELECT * FROM accounts WHERE id = @Id FOR NO KEY UPDATE;");
         sqlWithoutSemicolon.WithLock(PostgreSqlLockMode.ForUpdateSkipLocked).Should().Be("SELECT * FROM accounts WHERE id = @Id FOR UPDATE SKIP LOCKED;");
+
+        // Semicolon-only or single-char query boundaries
+        Action semiOnly = () => " ; ; ".WithLock(PostgreSqlLockMode.ForUpdate);
+        semiOnly.Should().Throw<ArgumentException>().WithMessage("*SQL statement cannot consist solely of semicolons*");
+        "x".WithLock(PostgreSqlLockMode.ForUpdate).Should().Be("x FOR UPDATE;");
+
+        // Single-line trailing comment, quoted '--', trailing '-' without second '-', and multi-line comments
+        "SELECT * FROM accounts WHERE id = @Id -- trailing comment".WithLock(PostgreSqlLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM accounts WHERE id = @Id -- trailing comment\nFOR UPDATE;");
+        "SELECT * FROM accounts WHERE tag = 'a--b' AND diff = a - 1;".WithLock(PostgreSqlLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM accounts WHERE tag = 'a--b' AND diff = a - 1 FOR UPDATE;");
+        "SELECT * FROM accounts WHERE x = 1-".WithLock(PostgreSqlLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM accounts WHERE x = 1- FOR UPDATE;");
+        "-- header comment\nSELECT * FROM accounts WHERE id = @Id".WithLock(PostgreSqlLockMode.ForUpdate)
+            .Should().Be("-- header comment\nSELECT * FROM accounts WHERE id = @Id FOR UPDATE;");
+        "SELECT * FROM accounts\nWHERE id = @Id -- final line comment".WithLock(PostgreSqlLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM accounts\nWHERE id = @Id -- final line comment\nFOR UPDATE;");
     }
 }

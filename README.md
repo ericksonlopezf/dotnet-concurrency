@@ -1,43 +1,78 @@
 # EricksonLopez.Concurrency
 
-Zero-allocation, Native AOT Optimistic Concurrency Control (OCC) and conflict resolution framework for .NET. Eliminates lost updates and race conditions across Dapper, ASP.NET Core, and relational databases.
+Zero-allocation hot-path (`ConcurrencyToken` / `ExpectedVersion` value structs), Native AOT Optimistic Concurrency Control (OCC) and conflict resolution framework for .NET. Eliminates lost updates and race conditions across Dapper, ASP.NET Core, and relational databases.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ericksonlopezf/dotnet-concurrency/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/ericksonlopezf/dotnet-concurrency/actions)
 [![Coverage](https://img.shields.io/codecov/c/github/ericksonlopezf/dotnet-concurrency?style=for-the-badge&logo=codecov&logoColor=white)](https://codecov.io/gh/ericksonlopezf/dotnet-concurrency)
 [![Quality Gate](https://img.shields.io/sonar/quality_gate/ericksonlopezf_dotnet-concurrency?server=https%3A%2F%2Fsonarcloud.io&style=for-the-badge&logo=sonarcloud&logoColor=white)](https://sonarcloud.io/summary/new_code?id=ericksonlopezf_dotnet-concurrency)
-[![Mutation Score](https://img.shields.io/badge/Mutation_Score-100%25-brightgreen?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/mutation-testing.md)
+[![Mutation Score](https://img.shields.io/badge/Mutation_Score-97.49%25-green?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/mutation-testing.md)
 [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Concurrency?style=for-the-badge&logo=nuget&logoColor=white&color=512BD4)](https://www.nuget.org/packages/EricksonLopez.Concurrency)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/EricksonLopez.Concurrency?style=for-the-badge&logo=nuget&logoColor=white&color=004880)](https://www.nuget.org/packages/EricksonLopez.Concurrency)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/LICENSE)
-[![.NET](https://img.shields.io/badge/.NET_8_%7C_9_%7C_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
+[![.NET](https://img.shields.io/badge/.NET_10_LTS-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![NativeAOT](https://img.shields.io/badge/NativeAOT-Compatible-brightgreen?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot)
 
 ---
 
-**`EricksonLopez.Concurrency`** is an enterprise-grade Optimistic Concurrency Control (OCC), conflict classification, and deterministic state synchronization ecosystem for **.NET 8, .NET 9, and .NET 10**. Architected with strict zero-allocation constraints, Dapper-first zero-roundtrip database execution, and Native AOT compatibility, it completely eliminates the silent data corruption of Lost Updates and TOCTOU (Time-of-Check to Time-of-Use) race conditions without requiring heavyweight ORM dependencies, distributed lock overhead, or unmanaged thread contention.
+**`EricksonLopez.Concurrency`** is an Optimistic Concurrency Control (OCC), conflict classification, and deterministic state synchronization library for **.NET 10 LTS** (`net10.0`). Architected with zero-allocation struct token hot paths (and bounded `RefCountedLock` / `SemaphoreSlim` pooling with `System.Threading.Lock` stripe synchronization per `ADR-013`), Dapper-first zero-roundtrip database execution, and Native AOT compatibility, it eliminates the silent data corruption of Lost Updates and TOCTOU (Time-of-Check to Time-of-Use) race conditions without requiring heavyweight ORM dependencies, distributed lock overhead, or unmanaged thread contention.
+
+> **Scope Boundary (`ADR-002` / `ADR-061`):** `EricksonLopez.Concurrency` handles optimistic concurrency control (versions, tokens, `ETag`s, Dapper conditional updates) and in-process CAS. For cross-node advisory locks and lease-based fencing tokens, use [`EricksonLopez.DistributedLock`](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/adr/adr-002-rejection-of-distributed-locks-and-generic-mutexes-in-core.md).
 
 ---
 
 ## Table of Contents
 
 - [What Problem It Solves](#-what-problem-it-solves)
+  - [The Hidden Cost of Lost Updates & Race Conditions](#the-hidden-cost-of-lost-updates--race-conditions)
+  - [How EricksonLopez.Concurrency Solves This](#how-ericksonlopezconcurrency-solves-this)
 - [Key Features](#-key-features)
 - [Ecosystem](#-ecosystem)
 - [Documentation](#-documentation)
-  - [Step-by-Step Interactive Showcase (Levels 00 to 11)](#-step-by-step-interactive-showcase-levels-00-to-11)
+  - [Step-by-Step Interactive Showcase (Samples: Levels 00 to 11)](#-step-by-step-interactive-showcase-samples-levels-00-to-11)
   - [Technical Reference & Architecture Guides](#-technical-reference--architecture-guides)
 - [Installation](#-installation)
+  - [1. Core Engine & Abstractions (Required)](#1-core-engine--abstractions-required)
+  - [2. Ecosystem & Pipeline Integrations (Optional)](#2-ecosystem--pipeline-integrations-optional)
+  - [3. Database Dialect Providers (Select As Needed)](#3-database-dialect-providers-select-as-needed)
+  - [4. Testing & Verification Doubles](#4-testing--verification-doubles)
 - [Quick Start](#-quick-start)
+  - [1. Define Versioned Domain Entities](#1-define-versioned-domain-entities)
+  - [2. In-Memory Atomic Compare-And-Swap (CAS)](#2-in-memory-atomic-compare-and-swap-cas)
+  - [3. Zero-Roundtrip Optimistic Updates with Dapper](#3-zero-roundtrip-optimistic-updates-with-dapper)
+  - [4. Monadic Result Pipeline & Pattern Matching](#4-monadic-result-pipeline--pattern-matching)
+  - [5. ASP.NET Core REST API & ETag Verification](#5-aspnet-core-rest-api--etag-verification)
 - [Core Use Cases](#-core-use-cases)
+  - [Use Case 1: Clean Architecture / CQRS Command Handler with Mediator](#use-case-1-clean-architecture--cqrs-command-handler-with-mediator)
+  - [Use Case 2: Zero-Roundtrip Dapper Optimistic Repository Mutation](#use-case-2-zero-roundtrip-dapper-optimistic-repository-mutation)
+  - [Use Case 3: High-Throughput In-Memory State Machine with CAS](#use-case-3-high-throughput-in-memory-state-machine-with-cas)
+  - [Use Case 4: PostgreSQL SQLSTATE & Deadlock Classification](#use-case-4-postgresql-sqlstate--deadlock-classification)
+  - [Use Case 5: RESTful Resource Mutation with RFC 7807 Problem Details & ETags](#use-case-5-restful-resource-mutation-with-rfc-7807-problem-details--etags)
+  - [Use Case 6: Automated Domain Conflict Reconciliation & Merging](#use-case-6-automated-domain-conflict-reconciliation--merging)
 - [Configuration & Integrations](#-configuration--integrations)
+  - [Dependency Injection Registration](#dependency-injection-registration)
+  - [OpenTelemetry Observability & Metrics](#opentelemetry-observability--metrics)
+  - [Native AOT & Trimming Guarantees](#native-aot--trimming-guarantees)
 - [Testing & Quality](#-testing--quality)
+  - [Mock-Free Testing with FakeConcurrencyController](#mock-free-testing-with-fakeconcurrencycontroller)
+  - [Stryker.NET Mutation Testing](#strykernet-mutation-testing)
 - [Performance Benchmarks](#-performance-benchmarks)
+  - [Primary Operations Benchmark](#primary-operations-benchmark)
+  - [Allocation Profile Guarantees](#allocation-profile-guarantees)
 - [Compatibility & Technical Matrix](#-compatibility--technical-matrix)
+  - [Target Frameworks & Native AOT Compatibility](#target-frameworks--native-aot-compatibility)
+  - [Database Dialect Feature Matrix](#database-dialect-feature-matrix)
+  - [Domain Conflict to HTTP RFC 7807 / RFC 9457 Mapping Matrix](#domain-conflict-to-http-rfc-7807--rfc-9457-mapping-matrix)
 - [Architecture & Design Principles](#-architecture--design-principles)
+  - [Component Architecture](#component-architecture)
+  - [In-Memory CAS State Machine](#in-memory-cas-state-machine)
+  - [Architectural Demarcation: Concurrency vs Resilience (ADR-001)](#architectural-demarcation-concurrency-vs-resilience-adr-001)
+  - [Distributed OCC, CAS & Fencing Guarantees](#distributed-occ-cas--fencing-guarantees)
 - [Best Practices & Anti-Patterns](#-best-practices--anti-patterns)
 - [Troubleshooting & Common Pitfalls](#-troubleshooting--common-pitfalls)
 - [Part of the EricksonLopez Ecosystem](#-part-of-the-ericksonlopez-ecosystem)
 - [Contributing](#-contributing)
+  - [Prerequisites](#prerequisites)
+  - [Development Workflow](#development-workflow)
 - [License](#-license)
 
 ---
@@ -66,7 +101,7 @@ In high-throughput, distributed cloud services and multi-user web applications, 
 
 ## ⚡ Key Features
 
-- ⚡ **Zero-Allocation Hot Paths**: 0 bytes allocated for version comparisons and token validations (~1.14 ns execution time).
+- ⚡ **Zero-Allocation Version Hot Paths**: 0 bytes allocated for `ConcurrencyVersion` / `ExpectedVersion` comparisons and `ReadOnlySpan<char>` version parsing (~1.14 ns execution time; polymorphic `IConcurrencyToken` checks box struct tokens).
 - 🔒 **Deterministic In-Memory CAS**: Thread-safe Compare-And-Swap state transitions with monotonic overflow-protected `checked` version increments.
 - 🗄️ **Zero-Roundtrip Database Updates**: Atomic conditional write execution via Dapper without preceding `SELECT` queries.
 - 🌐 **6-Engine Database Dialect Support**: PostgreSQL (`xmin`, SQLSTATE `40001`/`40P01`), SQL Server (`ROWVERSION`, Errors `1205`/`3960`), MySQL (`1213`/`1205`), MariaDB (`WAIT n`), Oracle (`ORA_ROWSCN`, `ORA-00060`), and SQLite (`SQLITE_BUSY`/`SQLITE_LOCKED`).
@@ -74,7 +109,7 @@ In high-throughput, distributed cloud services and multi-user web applications, 
 - 🌐 **ASP.NET Core & RFC 7807 / RFC 9457**: Automatic HTTP 409 Conflict middleware, RFC 7807/9457 problem details, and ETag header management.
 - 🧪 **Mock-Free Testing Suite**: `FakeConcurrencyController` test double with complete invocation recording and fluent `ConcurrencyConflictBuilder`.
 - 📊 **Built-in OpenTelemetry Instrumentation**: Custom `ActivitySource` and `Meter` instruments tracking conflict rates, durations, and resolution outcomes.
-- 🛡️ **Native AOT & Trimming Verified**: 100% Native AOT compatible with zero dynamic code generation and zero reflection on hot execution paths.
+- 🛡️ **Native AOT & Trimming Verified**: `12/13` packages are Native AOT compatible with zero dynamic code generation on hot paths (`EricksonLopez.Concurrency.Dapper` wraps `Dapper 2.1.x` `Reflection.Emit` — see [Compatibility Matrix](#-compatibility--technical-matrix)).
 
 ---
 
@@ -100,11 +135,13 @@ In high-throughput, distributed cloud services and multi-user web applications, 
 
 ## 📚 Documentation
 
-> 🌐 **Official Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-concurrency/tree/main/docs](https://github.com/ericksonlopezf/dotnet-concurrency/tree/main/docs)
+> 🌐 **Official Portal & Landing Page:** [https://ericksonlopez.dev/libraries/concurrency/](https://ericksonlopez.dev/libraries/concurrency/)  
+> 📖 **Conceptual Guides & API Reference:** [https://ericksonlopez.dev/docs/concurrency/](https://ericksonlopez.dev/docs/concurrency/) | [https://ericksonlopez.dev/api-reference/concurrency/](https://ericksonlopez.dev/api-reference/concurrency/)  
+> 💻 **GitHub Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-concurrency/tree/main/docs](https://github.com/ericksonlopezf/dotnet-concurrency/tree/main/docs)
 
-### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 11)
+### 🎓 Step-by-Step Interactive Showcase (Samples: Levels 00 to 11)
 
-The repository includes a comprehensive, interactive executable reference application located in `samples/EricksonLopez.Concurrency.Showcase`.
+The repository provides an executable 12-level reference application in [`samples/EricksonLopez.Concurrency.Showcase`](https://github.com/ericksonlopezf/dotnet-concurrency/tree/main/samples/EricksonLopez.Concurrency.Showcase) (with overview in [`docs/showcase-guide.md`](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/showcase-guide.md); `docs/showcase/` hosts the AST `api-inventory.md` and `functional-map.md`, while the 12 progressive levels live in `samples/`): `dotnet run --project samples/EricksonLopez.Concurrency.Showcase/EricksonLopez.Concurrency.Showcase.csproj -c Release -- --all`.
 
 | Level | Topic | Source Reference | Description |
 |---|---|---|---|
@@ -130,18 +167,20 @@ The repository includes a comprehensive, interactive executable reference applic
 - [**Architectural Standards**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/architecture.md) — Layer topology, dependency rules, and zero-allocation constraints.
 - [**Functional Architecture & Flows**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/architecture-flow.md) — Sequence diagrams, CAS state machines, and component interactions.
 - [**Architectural Decision Records (ADRs)**](https://github.com/ericksonlopezf/dotnet-concurrency/tree/main/docs/adr) — 13 formal ADRs documenting design rationale, boundary guarantees, and rejected alternatives (also see [Summary Index](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/adr-decisions.md)).
-- [**Architecture Tests**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/architecture-tests.md) — Automated NetArchTest layer boundary and reference isolation enforcement.
+- [**Architecture Tests**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/architecture-tests.md) — Automated BCL `System.Reflection` layer boundary and reference isolation enforcement.
 
 #### API Reference & Patterns
-- [**Public API Reference**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/api-reference.md) — Exhaustive contract documentation for all structs, classes, interfaces, and options.
+- [**Public API Reference**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/api-reference.md) — Exhaustive Microsoft Learn 12-section contract documentation for structs, classes, interfaces, and options.
+- [**Showcase Public API Inventory**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/showcase/api-inventory.md) — Authoritative 9-column AST inventory of all 13 `src/` packages (`100.00%` Showcase coverage).
+- [**Showcase Functional Map**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/showcase/functional-map.md) — Archetype II end-to-end transitions and the 5 formal invariant axes.
 - [**API Inventory**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/api-inventory.md) — Complete surface inventory of public types, constructors, and methods.
-- [**Cookbook & Recipes**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/cookbook.md) — 11 ready-to-use production recipes covering REST APIs, Dapper, CAS, and testing.
+- [**Cookbook & Recipes**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/cookbook.md) — 15 ready-to-use production recipes covering REST APIs, Dapper, CAS, Native AOT, and testing.
 - [**Package Reference & Compatibility**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/packages.md) — Complete 13-package matrix and dependency topology.
 - [**Features & Compatibility Matrix**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/master-feature-matrix.md) — Target framework matrix, diagnostics, and HTTP status codes.
 - [**Optimistic Concurrency Mechanics**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/optimistic-concurrency.md) — Theoretical foundation and mathematical model of OCC.
 - [**Concurrency Tokens Guide**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/concurrency-tokens.md) — Opaque tokens, UUIDs, ETags, and binary hashes.
 - [**Version Control & Semantics**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/version-control.md) — Monotonic checked transitions and version pre-conditions.
-- [**Compare-And-Swap (CAS) Guide**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/compare-and-swap.md) — Lock-free in-memory atomic state transitions.
+- [**Compare-And-Swap (CAS) Guide**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/compare-and-swap.md) — Stripe-partitioned in-memory atomic state transitions with reentrancy detection.
 - [**Conflict Detection Mechanics**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/conflict-detection.md) — Classification engine and conflict taxonomy.
 - [**Conflict Resolution Strategies**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/conflict-resolution.md) — Reject, Last-Write-Wins, domain merging, and refresh-and-retry.
 - [**Pessimistic Concurrency Guide**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/pessimistic-concurrency.md) — Safe query locking hints and lock modes.
@@ -167,9 +206,10 @@ The repository includes a comprehensive, interactive executable reference applic
 - [**Mutation Testing Guide**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/mutation-testing.md) — Stryker.NET quality gates, per-package configs, and thresholds.
 - [**Native AOT Compatibility Guide**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/aot.md) — Trimming, Native AOT compilation, and smoke testing.
 - [**Telemetry & Metrics Guide**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/telemetry-and-metrics.md) — OpenTelemetry `ActivitySource` and `Meter` instruments.
-- [**Benchmarks & Allocation Profiles**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/benchmarks-and-performance.md) — BenchmarkDotNet methodology and allocation verification.
+- [**Benchmarks & Allocation Profiles**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/performance.md) — BenchmarkDotNet methodology and allocation verification (also available at [`docs/benchmarks-and-performance.md`](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/benchmarks-and-performance.md)).
 - [**CI/CD Pipeline Specifications**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/ci-cd.md) — GitHub Actions workflows and quality gates.
 - [**Failure Modes & Threat Model**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/failure-modes.md) — Security threat model and failure analysis.
+- [**Migration Guide (v2 to v3)**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/migration-v3.md) — Breaking changes and upgrade path from `2.0.0` to `3.0.0`.
 - [**Migration Guide**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/migration-guide.md) — Migrating from legacy locks or manual versioning.
 - [**Comparison vs Entity Framework Core**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/vs-ef-core.md) — In-depth architectural trade-off analysis.
 - [**Frequently Asked Questions (FAQ)**](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/faq.md) — Architecture, runtime, and diagnostic answers.
@@ -246,6 +286,10 @@ dotnet add package EricksonLopez.Concurrency.Testing
 Implement `IVersionedEntity` for immutable version inspection or `IMutableVersionedEntity` when the controller automatically manages version transitions:
 
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 
 // Implement IMutableVersionedEntity so the controller automatically advances
@@ -265,6 +309,10 @@ public sealed class CustomerAccount : IMutableVersionedEntity
 Perform thread-safe in-memory state mutations with checked monotonic version increments:
 
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.Controllers;
 
@@ -334,6 +382,10 @@ public async Task<Result> UpdateBalanceAsync(
 Integrate CAS outcomes into railway-oriented functional pipelines with `EricksonLopez.Result`:
 
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.Controllers;
 using EricksonLopez.Concurrency.Result;
@@ -370,6 +422,10 @@ public async Task<Result<CustomerAccount>> CreditAccountMonadicAsync(
 Validate HTTP `If-Match` headers and return RFC 7807/9457 `409 Conflict` responses:
 
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.AspNetCore.Extensions;
 using Microsoft.AspNetCore.Builder;
@@ -421,6 +477,10 @@ app.MapPut("/api/v1/accounts/{id}", async (string id, HttpRequest request, HttpR
 Decorate CQRS commands with `IConcurrencyAwareRequest<TResponse>` for automatic pipeline observability and verification:
 
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.Mediator;
 using EricksonLopez.Concurrency.Result;
@@ -431,13 +491,13 @@ using EricksonLopez.Result;
 public sealed record DepositFundsCommand(
     string AccountId,
     decimal Amount,
-    ExpectedVersion ExpectedVersion) : IConcurrencyAwareRequest<Result<CustomerAccount>>
+    ExpectedVersion ExpectedVersion) : ICommand<Result<CustomerAccount>>, IConcurrencyAwareRequest<Result<CustomerAccount>>
 {
     ExpectedVersion? IConcurrencyAwareRequest.ExpectedVersion => ExpectedVersion;
 }
 
 // 2. Command Handler with Explicit Invariant Verification
-public sealed class DepositFundsCommandHandler : IRequestHandler<DepositFundsCommand, Result<CustomerAccount>>
+public sealed class DepositFundsCommandHandler : ICommandHandler<DepositFundsCommand, Result<CustomerAccount>>
 {
     private readonly IAccountRepository _repository;
     private readonly IConcurrencyController _concurrencyController;
@@ -539,6 +599,10 @@ public sealed class DapperOrderRepository
 Perform thread-safe, per-entity-isolated atomic transitions for in-memory stock reservation or wallet ledger balances:
 
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.Controllers;
 
@@ -580,6 +644,10 @@ public async Task<CasResult<InventoryStock>> ReserveStockAsync(
 Catch native database serialization failures and deadlocks, converting them into typed domain errors:
 
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.PostgreSql;
 using EricksonLopez.Concurrency.Result;
@@ -620,6 +688,10 @@ public async Task<Result<T>> ExecuteWithConflictClassificationAsync<T>(
 Handle HTTP `If-Match` validation and return RFC 7807/9457 `409 Conflict` problem details:
 
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.AspNetCore.Extensions;
 using Microsoft.AspNetCore.Http;
@@ -670,6 +742,10 @@ public sealed class UserProfileEndpoint
 Reconcile concurrent updates without throwing exceptions or dropping user intent:
 
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 
 public sealed class ShoppingCartAggregate : IVersionedEntity
@@ -716,10 +792,11 @@ Configure the entire concurrency ecosystem in `Program.cs`:
 
 ```csharp
 using EricksonLopez.Concurrency.AspNetCore.DependencyInjection;
+using EricksonLopez.Concurrency.Dapper.DependencyInjection;
 using EricksonLopez.Concurrency.DependencyInjection;
-using EricksonLopez.Concurrency.Dapper;
 using EricksonLopez.Concurrency.Mediator.DependencyInjection;
-using EricksonLopez.Concurrency.PostgreSql;
+using EricksonLopez.Concurrency.PostgreSql.DependencyInjection;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -789,7 +866,7 @@ builder.Services.AddOpenTelemetry()
 |---|---|---|
 | `concurrency.conflicts` | Counter | Total number of detected concurrency conflicts |
 | `concurrency.successes` | Counter | Total number of successful version checks and CAS updates |
-| `concurrency.failures` | Counter | Total number of non-conflict concurrency operation failures |
+| `concurrency.failures` | Counter | Reserved failure counter (`ConcurrencyDiagnostics.FailuresCounter`; not emitted in v3.0.0) |
 | `concurrency.merges` | Counter | Total number of successful domain conflict merges |
 | `concurrency.duration` | Histogram | Execution duration of Compare-And-Swap (CAS) state mutations |
 
@@ -812,6 +889,10 @@ builder.Services.AddOpenTelemetry()
 Simulate concurrency conflicts, record invocations, and test error handling deterministically without third-party mocking frameworks:
 
 ```csharp
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.Testing;
 using Xunit;
@@ -854,7 +935,7 @@ public class AccountServiceTests
 
 ### Stryker.NET Mutation Testing
 
-Mutation testing guarantees that test suites detect behavioral mutations in production code. The CI pipeline enforces a strict **$\ge 99\%$ Mutation Score**:
+Mutation testing guarantees that test suites detect behavioral mutations in production code. The CI pipeline enforces a strict **$\ge 95\%$ Mutation Score** (`break: 95`, `low: 98`, `high: 100`):
 
 ```bash
 # Run mutation tests across packages locally
@@ -867,32 +948,36 @@ dotnet stryker --config-file stryker-postgresql-config.json
 | Quality Gate Metric | Standard | Status |
 |---|---|---|
 | **Branch & Line Code Coverage** | $\ge 95\%$ | **Exceeded (100%)** |
-| **Stryker Mutation Testing Score** | $\ge 99\%$ | **Passed ($\ge 99\%$)** |
-| **NetArchTest Architectural Boundary Rules** | 0 Violations | **Enforced (100%)** |
+| **Stryker Mutation Testing Score** | $\ge 95\%$ | **Passed (97.49% weighted; 13/13 configs $\ge 95\%$)** |
+| **BCL `System.Reflection` Architectural Boundary Rules** | 0 Violations | **Enforced (100%)** |
 | **Native AOT & Trim Warnings** | 0 Warnings | **Verified (Clean)** |
-| **Total Test Suite Executions** | 100% Pass | **Passed (485 / 485 tests)** |
+| **Total Test Suite Executions** | 100% Pass | **Passed (16 suites, 100% pass on net10.0)** |
 
 ---
 
 ## ⚡ Performance Benchmarks
 
-> **Environment:** .NET 10.0.10, X64 RyuJIT AVX-512, BenchmarkDotNet v0.15.8
+> **Environment:** `.NET 10.0.12` (`X64 RyuJIT x86-64-v3`), Linux Ubuntu 24.04.5 LTS, AMD EPYC 7763 3.15 GHz, `BenchmarkDotNet v0.15.8` (measured reports in `benchmarks/results/results/*-report-github.md`).
 
 ### Primary Operations Benchmark
 
-| Benchmark Operation | Mean | Error | StdDev | Allocated Memory |
-|---|---:|---:|---:|---:|
-| `DirectVersionComparison` | 0.31 ns | 0.005 ns | 0.004 ns | **0 B** |
-| `CheckerCheckVersion` | 1.14 ns | 0.012 ns | 0.011 ns | **0 B** |
-| `CheckerCheckToken` | 3.85 ns | 0.041 ns | 0.038 ns | **0 B** |
-| `ControllerExecuteCasAsync` | 18.20 ns | 0.150 ns | 0.140 ns | **0 B** |
-| `ResultConversion` | 8.42 ns | 0.082 ns | 0.076 ns | **0 B** |
+| Benchmark Operation | Mean | StdDev | Allocated Memory | Notes |
+|---|---:|---:|---:|---|
+| `DirectVersionComparison` | **0.1350 ns** | 0.0033 ns | **0 B** | Stack value comparison |
+| `CheckerCheckVersion` | **0.5336 ns** | 0.0063 ns | **0 B** | Zero-allocation version verification hot path |
+| `ResultConversion` | **3.4445 ns** | 0.0047 ns | **0 B** | Struct `CasResult<T>` to `Result<T>` conversion |
+| `CheckerCheckToken` | **22.8653 ns** | 0.1262 ns | **64 B** | Polymorphic `IConcurrencyToken` interface call (boxes 2 struct tokens) |
+| `ControllerExecuteCasAsync` | **182.18 ns** | 0.0803 ns | **0 B** | Steady-state pooled lock path |
+| `SingleWorkerUncontendedCas` | **201.6 ns** | 0.24 ns | **48 B** | Uncontended single-worker CAS execution |
+| `VersionPreconditionMismatchEvaluation` | **238.9 ns** | 3.44 ns | **568 B** | Mismatch detection + `ConcurrencyConflict` enrichment |
+| `RejectFatalConflictImmediately` | **106.5 ns** | 1.70 ns | **216 B** | Immediate fatal conflict rejection |
+| `ResolveTransientConflictWithMerge` | **115.2 ns** | 0.74 ns | **224 B** | Domain merge conflict resolution |
 
 ### Allocation Profile Guarantees
 
-1. **0 Bytes on Hot Paths**: `OptimisticConcurrencyChecker.CheckVersion` executes in ~1.14 nanoseconds with strictly **zero heap allocations**.
-2. **Zero GC Pressure on the No-Conflict Path**: Because all version and token representations are stack-allocated `readonly record struct` value types, successful verification loops execute without triggering Gen 0/1 garbage collection pauses. When a conflict is detected, a `ConcurrencyConflict` record is allocated on the heap for diagnostic enrichment.
-3. **Native AOT Ready**: Zero runtime reflection, dynamic proxy generation, or emit-based code paths.
+1. **0 Bytes on Version Hot Paths**: `OptimisticConcurrencyChecker.CheckVersion` (`0.5336 ns`) and `ResultConversion` (`3.4445 ns`) execute with strictly **zero heap allocations**.
+2. **Polymorphic Token Boxing vs. Generic Path**: Calling `IConcurrencyChecker.CheckToken(IConcurrencyToken, IConcurrencyToken)` boxes struct tokens (`64 B` in `CheckerCheckToken`); use generic `CheckToken<TToken>` when avoiding interface boxing. Conflict mismatches allocate a `ConcurrencyConflict` record for diagnostic enrichment.
+3. **Native AOT Ready**: Zero runtime reflection or emit-based code paths across 12 of 13 packages (`EricksonLopez.Concurrency.Dapper` delegates SQL mapping to `Dapper 2.1.x`).
 
 ---
 
@@ -900,21 +985,21 @@ dotnet stryker --config-file stryker-postgresql-config.json
 
 ### Target Frameworks & Native AOT Compatibility
 
-| Package | .NET 8.0 LTS | .NET 9.0 STS | .NET 10.0 | NativeAOT | Trimmable | Notes |
-|---|:---:|:---:|:---:|:---:|:---:|---|
-| `EricksonLopez.Concurrency.Abstractions` | ✅ | ✅ | ✅ | ✅ | ✅ | Zero external dependencies |
-| `EricksonLopez.Concurrency` | ✅ | ✅ | ✅ | ✅ | ✅ | Core controller & OTel |
-| `EricksonLopez.Concurrency.Testing` | ✅ | ✅ | ✅ | ✅ | ✅ | Mock-free test doubles |
-| `EricksonLopez.Concurrency.AspNetCore` | ✅ | ✅ | ✅ | ✅ | ✅ | Framework reference `Microsoft.AspNetCore.App` |
-| `EricksonLopez.Concurrency.Dapper` | ✅ | ✅ | ✅ | ✅ | ✅ | Dapper execution extensions |
-| `EricksonLopez.Concurrency.Mediator` | ✅ | ✅ | ✅ | ✅ | ✅ | CQRS pipeline behavior |
-| `EricksonLopez.Concurrency.Result` | ✅ | ✅ | ✅ | ✅ | ✅ | Monadic result mapping |
-| `EricksonLopez.Concurrency.PostgreSql` | ✅ | ✅ | ✅ | ✅ | ✅ | Npgsql SQLSTATE classifier |
-| `EricksonLopez.Concurrency.SqlServer` | ✅ | ✅ | ✅ | ✅ | ✅ | Microsoft.Data.SqlClient |
-| `EricksonLopez.Concurrency.MySql` | ✅ | ✅ | ✅ | ✅ | ✅ | MySqlConnector |
-| `EricksonLopez.Concurrency.MariaDb` | ✅ | ✅ | ✅ | ✅ | ✅ | MySqlConnector |
-| `EricksonLopez.Concurrency.Oracle` | ✅ | ✅ | ✅ | ✅ | ✅ | Oracle.ManagedDataAccess.Core |
-| `EricksonLopez.Concurrency.Sqlite` | ✅ | ✅ | ✅ | ✅ | ✅ | Microsoft.Data.Sqlite |
+| Package | .NET 10.0 LTS (`net10.0`) | NativeAOT | Trimmable | Notes |
+|---|:---:|:---:|:---:|---|
+| `EricksonLopez.Concurrency.Abstractions` | ✅ | ✅ | ✅ | Zero external dependencies |
+| `EricksonLopez.Concurrency` | ✅ | ✅ | ✅ | Core controller & OTel |
+| `EricksonLopez.Concurrency.Testing` | ✅ | ✅ | ✅ | Mock-free test doubles |
+| `EricksonLopez.Concurrency.AspNetCore` | ✅ | ✅ | ✅ | Source-generated `ConcurrencyProblemDetailsJsonContext` |
+| `EricksonLopez.Concurrency.Dapper` | ✅ | ⚠️ | ⚠️ | Third-party `Dapper 2.1.x` uses `Reflection.Emit` at runtime |
+| `EricksonLopez.Concurrency.Mediator` | ✅ | ✅ | ✅ | Use closed-generic `AddConcurrencyMediatorBehavior<TReq, TRes>()` for struct `Result<T>` in AOT |
+| `EricksonLopez.Concurrency.Result` | ✅ | ✅ | ✅ | Monadic result mapping |
+| `EricksonLopez.Concurrency.PostgreSql` | ✅ | ✅ | ✅ | Npgsql SQLSTATE classifier |
+| `EricksonLopez.Concurrency.SqlServer` | ✅ | ✅ | ✅ | Microsoft.Data.SqlClient |
+| `EricksonLopez.Concurrency.MySql` | ✅ | ✅ | ✅ | MySqlConnector |
+| `EricksonLopez.Concurrency.MariaDb` | ✅ | ✅ | ✅ | MySqlConnector |
+| `EricksonLopez.Concurrency.Oracle` | ✅ | ✅ | ✅ | Oracle.ManagedDataAccess.Core |
+| `EricksonLopez.Concurrency.Sqlite` | ✅ | ✅ | ✅ | Microsoft.Data.Sqlite |
 
 ---
 
@@ -922,12 +1007,12 @@ dotnet stryker --config-file stryker-postgresql-config.json
 
 | Database Engine | Native Token Support | Error Codes / SQLSTATE | Conflict Classification | Query Lock Hint Syntax |
 |---|---|---|---|---|
-| **PostgreSQL** | `XminConcurrencyToken` (`xmin` 32-bit transaction ID) | `40001` (Serialization), `40P01` (Deadlock), `55P03` (Lock Unavailable), `23505` (Unique Violation) | `Transient`, `StaleState` | `FOR UPDATE [NOWAIT \| SKIP LOCKED \| FOR SHARE]` |
+| **PostgreSQL** | `XminConcurrencyToken` (`xmin` 32-bit transaction ID) | `40001` (Serialization), `40P01` (Deadlock), `55P03` (Lock Unavailable), `23505` (Unique Violation) | `Transient`, `NonRetryable` | `FOR UPDATE`, `FOR UPDATE NOWAIT`, `FOR UPDATE SKIP LOCKED`, `FOR SHARE`, `FOR NO KEY UPDATE` |
 | **SQL Server** | `SqlServerRowVersionToken` (`ROWVERSION` / `TIMESTAMP` 8-byte binary) | `1205` (Deadlock), `3960`/`3961` (Snapshot Conflict), `1222` (Timeout), `2601`/`2627` (Unique Key) | `Transient`, `StaleState` | `WITH (UPDLOCK, ROWLOCK [NOWAIT \| READPAST])` |
-| **MySQL** | Custom token / `ConcurrencyVersion` | `1213` (Deadlock), `1205` (Lock Timeout), `1062` (Duplicate Key) | `Transient`, `StaleState` | `FOR UPDATE [NOWAIT \| SKIP LOCKED \| FOR SHARE]` |
-| **MariaDB** | Custom token / `ConcurrencyVersion` | `1213` (Deadlock), `1205` (Lock Timeout), `1062` (Duplicate Key) | `Transient`, `StaleState` | `FOR UPDATE [WAIT n \| LOCK IN SHARE MODE]` |
-| **Oracle** | `OracleRowScnToken` (`ORA_ROWSCN` 64-bit SCN) | `ORA-00060` (Deadlock), `ORA-00054` (Busy), `ORA-08177` (Serialization), `ORA-00001` (Unique) | `Transient`, `StaleState` | `FOR UPDATE [NOWAIT \| WAIT n]` |
-| **SQLite** | Custom token / `ConcurrencyVersion` | `SQLITE_BUSY` (5), `SQLITE_LOCKED` (6), `SQLITE_CONSTRAINT` (19) | `Transient`, `Fatal` | Database-level lock protocol |
+| **MySQL** | Custom token / `ConcurrencyVersion` | `1213` (Deadlock), `1205`/`3572` (Lock Timeout/NOWAIT), `1062` (Duplicate Key) | `Transient`, `StaleState` | `FOR UPDATE [NOWAIT \| SKIP LOCKED \| FOR SHARE]` |
+| **MariaDB** | Custom token / `ConcurrencyVersion` | `1213` (Deadlock), `1205`/`3572` (Lock Timeout/NOWAIT), `1062` (Duplicate Key) | `Transient`, `StaleState` | `FOR UPDATE [WAIT n \| LOCK IN SHARE MODE]` |
+| **Oracle** | `OracleRowScnToken` (`ORA_ROWSCN` 64-bit SCN) | `ORA-00060` (Deadlock), `ORA-00054`/`ORA-30006` (Busy/WAIT), `ORA-08177` (Serialization), `ORA-00001` (Unique) | `Transient`, `StaleState` | `FOR UPDATE [NOWAIT \| WAIT n]` |
+| **SQLite** | Custom token / `ConcurrencyVersion` | `SQLITE_BUSY` (5), `SQLITE_LOCKED` (6), `SQLITE_CONSTRAINT` (`19`/`1555`/`2067`/`2579`) | `Transient`, `StaleState` | Database-level lock protocol |
 
 ---
 
@@ -938,43 +1023,45 @@ dotnet stryker --config-file stryker-postgresql-config.json
 | `VersionMismatch` | `StaleState` | **409 Conflict** | `https://tools.ietf.org/html/rfc7231#section-6.5.8` | Client state is stale; reload resource and prompt user or re-evaluate |
 | `TokenMismatch` | `StaleState` | **409 Conflict** | `https://tools.ietf.org/html/rfc7231#section-6.5.8` | Opaque token mismatched; re-fetch current ETag and retry |
 | `StateDeleted` | `NonRetryable` | **404 Not Found** / **409 Conflict** | `https://tools.ietf.org/html/rfc7231#section-6.5.4` | Entity was permanently removed from database; abort mutation |
-| `AlreadyExists` | `NonRetryable` | **409 Conflict** | `https://tools.ietf.org/html/rfc7231#section-6.5.8` | Entity already present when expecting `ExpectedVersion.New` |
+| `AlreadyExists` | `StaleState` (SQL Server, MySQL, MariaDB, Oracle, SQLite) / `NonRetryable` (PostgreSQL `23505`) | **409 Conflict** | `https://tools.ietf.org/html/rfc7231#section-6.5.8` | Entity already present when expecting `ExpectedVersion.New` |
 | `SerializationFailure` | `Transient` | **409 Conflict** / **503 Unavailable** | `https://tools.ietf.org/html/rfc7231#section-6.6.4` | Database concurrency anomaly; execute immediate transaction retry |
 | `Deadlock` | `Transient` | **409 Conflict** / **503 Unavailable** | `https://tools.ietf.org/html/rfc7231#section-6.6.4` | Lock cycle detected; retry with exponential backoff and jitter |
-| `LockUnavailable` | `Transient` | **409 Conflict** / **503 Unavailable** | `https://tools.ietf.org/html/rfc7231#section-6.6.4` | Row locked by competing transaction (`NOWAIT`); retry after short delay |
+| `LockUnavailable` | `Transient` (SQL Server, MySQL, MariaDB, Oracle, SQLite) / `NonRetryable` (PostgreSQL `55P03`) | **409 Conflict** / **503 Unavailable** | `https://tools.ietf.org/html/rfc7231#section-6.6.4` | Row locked by competing transaction (`NOWAIT`); retry or return 409 |
 | `Custom` | Configurable | **409 Conflict** | RFC 7807 extensible | User-defined domain conflict handling |
 
 ---
+
+> **Target Framework & Lifecycle Policy**: Pure `.NET 10` (`net10.0` Modern LTS) runtime floor with zero legacy polyfills and Native AOT & trimming compliance (`12/13` Full, `Dapper` Partial/`Reflection.Emit`).
 
 ## 🏛️ Architecture & Design Principles
 
 ### Component Architecture
 
 ```mermaid
-graph TD
-    subgraph ClientLayer [Application & Ingress Layer]
-        API[ASP.NET Core Web API / Minimal APIs]
-        HttpExt[ConcurrencyHttpExtensions & ETag Middleware]
-        Med[EricksonLopez.Mediator Pipeline]
+flowchart TD
+    subgraph ClientLayer ["Application & Ingress Layer"]
+        API["ASP.NET Core Web API / Minimal APIs"]
+        HttpExt["ConcurrencyHttpExtensions & ETag Middleware"]
+        Med["EricksonLopez.Mediator Pipeline"]
     end
 
-    subgraph CoreAbstractions [Abstractions & Core]
-        Abs[EricksonLopez.Concurrency.Abstractions]
-        Core[EricksonLopez.Concurrency]
+    subgraph CoreAbstractions ["Abstractions & Core"]
+        Abs["EricksonLopez.Concurrency.Abstractions"]
+        Core["EricksonLopez.Concurrency"]
         Structs["Zero-Allocation Structs (ConcurrencyVersion, ExpectedVersion, ConcurrencyToken)"]
-        Controller[IConcurrencyController / ConcurrencyController]
-        Checker[IConcurrencyChecker / OptimisticConcurrencyChecker]
+        Controller["IConcurrencyController / ConcurrencyController"]
+        Checker["IConcurrencyChecker / OptimisticConcurrencyChecker"]
     end
 
-    subgraph IntegrationLayer [Integration & Infrastructure Layer]
-        DapperPkg[EricksonLopez.Concurrency.Dapper]
-        ResultPkg[EricksonLopez.Concurrency.Result]
-        MediatorPkg[EricksonLopez.Concurrency.Mediator]
+    subgraph IntegrationLayer ["Integration & Infrastructure Layer"]
+        DapperPkg["EricksonLopez.Concurrency.Dapper"]
+        ResultPkg["EricksonLopez.Concurrency.Result"]
+        MediatorPkg["EricksonLopez.Concurrency.Mediator"]
         TestingPkg["EricksonLopez.Concurrency.Testing (FakeConcurrencyController)"]
         AspNetCorePkg["EricksonLopez.Concurrency.AspNetCore (ProblemDetails Middleware)"]
     end
 
-    subgraph DialectLayer [Database Dialects Layer]
+    subgraph DialectLayer ["Database Dialects Layer"]
         Pg["PostgreSql (xmin / 40001, 40P01)"]
         SqlServ["SqlServer (ROWVERSION / 1205, 3960)"]
         MySql["MySql (1213, 1205)"]
@@ -983,7 +1070,7 @@ graph TD
         Sqlite["Sqlite (SQLITE_BUSY)"]
     end
 
-    subgraph DiagnosticsLayer [Observability & Telemetry]
+    subgraph DiagnosticsLayer ["Observability & Telemetry"]
         OTel["OpenTelemetry ActivitySource & Meter (concurrency.conflicts, duration)"]
     end
 
@@ -995,20 +1082,18 @@ graph TD
     MediatorPkg --> Abs
     AspNetCorePkg --> Abs
     TestingPkg --> Abs
-    Abs --> Core
+    Core --> Abs
     Controller --> Checker
     Checker --> Structs
-    Core --> ResultPkg
-    Core --> DapperPkg
-    Abs --> ResultPkg
-    Abs --> DapperPkg
-    Abs --> Pg
-    Core --> Pg
-    Abs --> SqlServ
-    Abs --> MySql
-    Abs --> MariaDb
-    Abs --> Ora
-    Abs --> Sqlite
+    ResultPkg --> Abs
+    DapperPkg --> Core
+    DapperPkg --> Abs
+    Pg --> Abs
+    SqlServ --> Abs
+    MySql --> Abs
+    MariaDb --> Abs
+    Ora --> Abs
+    Sqlite --> Abs
     Core --> DiagnosticsLayer
 ```
 
@@ -1018,23 +1103,23 @@ graph TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> InitialState : Entity loaded with Version = N
-    InitialState --> VerifyCondition : ExecuteCasAsync(ExpectedVersion)
+    [*] --> InitialState : "Entity loaded with Version = N"
+    InitialState --> VerifyCondition : "ExecuteCasAsync(ExpectedVersion)"
     
-    VerifyCondition --> CheckMatch : ExpectedVersion.Matches(N)?
+    VerifyCondition --> CheckMatch : "ExpectedVersion.Matches(N)?"
     
     state CheckMatch <<choice>>
-    CheckMatch --> MutateState : true (Match)
-    CheckMatch --> ConflictDetected : false (Mismatch)
+    CheckMatch --> MutateState : "true (Match)"
+    CheckMatch --> ConflictDetected : "false (Mismatch)"
     
-    MutateState --> ApplyDelegate : mutate(entity, ct)
-    ApplyDelegate --> IncrementVersion : Version = N.Next() (N + 1 checked)
-    IncrementVersion --> CasSuccess : CasResult.Succeeded(mutated, N + 1)
+    MutateState --> ApplyDelegate : "mutate(entity, ct)"
+    ApplyDelegate --> IncrementVersion : "Version = N.Next() (N + 1 checked)"
+    IncrementVersion --> CasSuccess : "CasResult.Succeeded(mutated, N + 1)"
     CasSuccess --> [*]
     
-    ConflictDetected --> BuildConflict : ConcurrencyConflict.VersionMismatch
-    BuildConflict --> RecordMetrics : ConcurrencyDiagnostics.RecordConflict()
-    RecordMetrics --> CasConflict : CasResult.Conflicted(conflict)
+    ConflictDetected --> BuildConflict : "ConcurrencyConflict.VersionMismatch"
+    BuildConflict --> RecordMetrics : "ConcurrencyDiagnostics.RecordConflict()"
+    RecordMetrics --> CasConflict : "CasResult.Conflicted(conflict)"
     CasConflict --> [*]
 ```
 
@@ -1046,26 +1131,40 @@ Per Architectural Decision Record **ADR-001**, `EricksonLopez.Concurrency` maint
 
 ```mermaid
 flowchart LR
-    A[Write Operation] --> B{Conflict Detected?}
-    B -- No --> C[Success: State Persisted]
-    B -- Yes --> D[EricksonLopez.Concurrency]
+    A["Write Operation"] --> B{"Conflict Detected?"}
+    B -- "No" --> C["Success: State Persisted"]
+    B -- "Yes" --> D["EricksonLopez.Concurrency"]
     
-    subgraph ConcurrencyScope [Scope: EricksonLopez.Concurrency]
-        D --> E[Classify Conflict]
-        E --> F1[Transient: Deadlock 40P01 / 1205]
-        E --> F2[StaleState: Version Mismatch]
-        E --> F3[NonRetryable: Entity Deleted]
-        F1 --> G1[Return ConcurrencyConflict / Error]
-        F2 --> G2[Return ConcurrencyConflict / Error]
-        F3 --> G3[Return ConcurrencyConflict / Error]
+    subgraph ConcurrencyScope ["Scope: EricksonLopez.Concurrency"]
+        D --> E["Classify Conflict"]
+        E --> F1["Transient: Deadlock 40P01 / 1205"]
+        E --> F2["StaleState: Version Mismatch"]
+        E --> F3["NonRetryable: Entity Deleted"]
+        F1 --> G1["Return ConcurrencyConflict / Error"]
+        F2 --> G2["Return ConcurrencyConflict / Error"]
+        F3 --> G3["Return ConcurrencyConflict / Error"]
     end
     
-    subgraph ResilienceScope [Scope: Outer Resilience / Policy Engine]
-        G1 --> H1[Transactional Retry with Exponential Backoff & Jitter]
-        G2 --> H2[Reload State from DB and Reapply Domain Invariant]
-        G3 --> H3[Notify Client: HTTP 404 / 409 / 412]
+    subgraph ResilienceScope ["Scope: Outer Resilience / Policy Engine"]
+        G1 --> H1["Transactional Retry with Exponential Backoff and Jitter"]
+        G2 --> H2["Reload State from DB and Reapply Domain Invariant"]
+        G3 --> H3["Notify Client: HTTP 404 / 409 / 412"]
     end
 ```
+
+### Distributed OCC, CAS & Fencing Guarantees
+
+`EricksonLopez.Concurrency` enforces optimistic conflict detection and single-process CAS without claiming cross-node distributed locks (`ADR-002` -> `EricksonLopez.DistributedLock`) or retry policies (`ADR-001` -> `EricksonLopez.Resilience`):
+
+| Dimension | Contractual Guarantee & Physical Boundary |
+|---|---|
+| **(a) Preconditions** | Explicit `ExpectedVersion` (`Specific(v)`, `New`, `Exists`, or `Any`; `default(ExpectedVersion)` is `Specific(0)` and `ExecuteOptimisticAsync` rejects `ExpectedVersion.Any`), non-whitespace `entityId`, validated ASCII SQL identifiers in `OptimisticUpdateBuilder`, and non-reentrant `ExecuteCasAsync` per `entityId`. |
+| **(b) Consistency Boundary** | **Database (`Dapper`)**: Single-statement conditional `UPDATE ... WHERE id = @Id AND version = @ExpectedVersion` within one ACID row lock (`rowsAffected == 1` commits; `0` returns conflict; `< 0` or `> 1` throws). **In-Memory CAS**: Process-local mutual exclusion per `entityId` via striped `RefCountedLock` (`SemaphoreSlim(1, 1)`). |
+| **(c) Failure Model** | Operational conflicts (`VersionMismatch`, `TokenMismatch`, `Deadlock`, `SerializationFailure`) return `bool` + `out ConcurrencyConflict?`, `CasResult<T>`, or `Result<T>` (`ErrorType.Conflict`), while guard/reentrancy/multi-row faults fail fast with exceptions. |
+| **(d) Temporal & Monotonic Semantics** | `ConcurrencyVersion.Next()` enforces `checked(Value + 1)` (`OverflowException` on overflow); `DefaultMaxAcquisitionTimeout` (`10s`) and `DefaultMaxExecutionTimeout` (`30s`) bound waits/mutations while preserving caller cancellation (`OperationCanceledException`). |
+| **(e) Safety & Liveness** | **Safety**: At most one writer commits for a given `ExpectedVersion` under DB ACID row locks or single-process CAS; stale writers fail deterministically (`409 Conflict`). **Liveness**: Striped lock pooling (`MaxPooledLocks = 4096`), reference-counted disposal (`_disposeCtsRefCount`), and dialect `Transient` classifiers prevent bottlenecks and enable safe outer backoff retries. |
+
+See [`docs/architecture.md`](https://github.com/ericksonlopezf/dotnet-concurrency/blob/main/docs/architecture.md) for full details.
 
 ---
 
@@ -1118,7 +1217,7 @@ flowchart LR
 ### 6. Swallowing Transient Database Exceptions
 - **Symptom**: Database deadlocks appear as generic internal server errors (HTTP 500) rather than retryable conflicts.
 - **Cause**: Catching generic `DbException` without running dialect classification.
-- **Remediation**: Register the corresponding database dialect classifier (e.g. `AddEricksonLopezConcurrencyPostgreSql()`) to map SQLSTATE codes to structured `ConcurrencyConflict` models.
+- **Remediation**: Invoke the static database dialect classifier (`PostgreSqlConcurrencyErrorClassifier.ToConcurrencyConflict`, `SqlServerErrorClassifier.ToConcurrencyConflict`, etc.) in your persistence boundary `catch` blocks to map engine codes to structured `ConcurrencyConflict` models.
 
 ---
 
@@ -1130,8 +1229,11 @@ flowchart LR
 - 📬 [**EricksonLopez.Mediator**](https://github.com/ericksonlopezf/dotnet-mediator) — Zero-Allocation CQRS Mediator & Pipeline Engine.
 - 🔒 **EricksonLopez.Concurrency** — Optimistic Concurrency Control, CAS & State Synchronization.
 - 🛡️ [**EricksonLopez.Idempotency**](https://github.com/ericksonlopezf/dotnet-idempotency) — Distributed Idempotency & Duplicate Request Prevention.
-- 💼 [**EricksonLopez.Transaction**](https://github.com/ericksonlopezf/dotnet-transaction) — Transaction Coordination, Outbox & Distributed Sagas.
+- 🔐 [**EricksonLopez.DistributedLock**](https://github.com/ericksonlopezf/dotnet-distributedlock) — Distributed Advisory Locks, Leases & Monotonic Fencing Tokens (`ADR-061`).
+- 💼 [**EricksonLopez.Transaction**](https://github.com/ericksonlopezf/dotnet-transaction) — Transaction Coordination & Unit of Work.
 - 🏢 [**EricksonLopez.MultiTenancy**](https://github.com/ericksonlopezf/dotnet-multitenancy) — Multi-Tenant Isolation, PostgreSQL RLS & Context Resolution.
+
+Explore the complete ecosystem at [https://ericksonlopez.dev](https://ericksonlopez.dev).
 
 ---
 
@@ -1140,7 +1242,7 @@ flowchart LR
 We welcome contributions! To build and test the solution locally:
 
 ### Prerequisites
-- [.NET 8.0, 9.0, or 10.0 SDK](https://dotnet.microsoft.com/download)
+- [.NET 10.0 SDK](https://dotnet.microsoft.com/download)
 - Git CLI
 
 ### Development Workflow
@@ -1151,10 +1253,10 @@ git clone https://github.com/ericksonlopezf/dotnet-concurrency.git
 cd dotnet-concurrency
 
 # 2. Restore and build solution
-dotnet build EricksonLopez.Concurrency.slnx
+dotnet build EricksonLopez.Concurrency.slnx --configuration Release
 
 # 3. Run entire test suite across all 16 test projects
-dotnet test EricksonLopez.Concurrency.slnx
+dotnet test EricksonLopez.Concurrency.slnx --configuration Release
 
 # 4. Run mutation testing quality gate
 dotnet tool install -g dotnet-stryker

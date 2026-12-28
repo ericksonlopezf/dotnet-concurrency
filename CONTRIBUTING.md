@@ -6,8 +6,8 @@ Thank you for your interest in contributing to **`EricksonLopez.Concurrency`**! 
 
 ## 📋 Prerequisites
 
-- **.NET SDK**: .NET 10.0 SDK is required as the primary build SDK; .NET 8.0 and 9.0 runtimes are also needed for multi-TFM test execution (CI pipelines validate across `8.0.x`, `9.0.x`, and `10.0.x`).
-- **C# language**: Latest C# version (configured via `<LangVersion>latest</LangVersion>` in `Directory.Build.props`).
+- **.NET SDK**: .NET 10.0 SDK (`10.0.100+`, pinned in `global.json`) is required to build and test all `net10.0` projects (CI pipelines validate on `10.0.x`).
+- **C# language**: C# 14.0 (configured via `<LangVersion>14.0</LangVersion>` in `Directory.Build.props`).
 - An IDE with Roslyn analyzer support (Visual Studio 2025+, JetBrains Rider 2025+, or VS Code with C# Dev Kit).
 - Optional: Local database instances (PostgreSQL, SQL Server, MySQL, MariaDB, Oracle, SQLite) or Docker if running live provider integration tests.
 - **PowerShell 7+** (`pwsh`) for running the compliance script.
@@ -51,7 +51,7 @@ dotnet test tests/EricksonLopez.Concurrency.IntegrationTests/EricksonLopez.Concu
 ```
 
 ### 3. Verify Repository Compliance & Architecture Governance
-Automated script validating 7 architectural invariants (kebab-case docs, zero Obsolete in src, canonical MIT headers, One Type Per File, GitHub identity links, security email):
+Automated script validating 11 architectural invariants (kebab-case docs, zero Obsolete in src, canonical MIT headers, exact `Count == 1` type per file, `ImplicitUsings=disable`, zero prohibited suppressions, GitHub/email identity, zero Spanish text, case-sensitive links, Stryker >= 95%, and workflow/SourceLink governance):
 
 ```powershell
 pwsh -File scripts/verify-compliance.ps1
@@ -61,8 +61,8 @@ pwsh -File scripts/verify-compliance.ps1
 The official reference showcase is executable and provides both automated verification and interactive exploration:
 
 ```bash
-# Run all 11 showcase levels in batch mode
-dotnet run --project samples/EricksonLopez.Concurrency.Showcase -- --run-all
+# Run all 12 showcase levels in batch mode
+dotnet run --project samples/EricksonLopez.Concurrency.Showcase -- --all
 
 # Run interactive CLI learning menu
 dotnet run --project samples/EricksonLopez.Concurrency.Showcase -- --menu
@@ -104,7 +104,7 @@ dotnet publish tests/EricksonLopez.Concurrency.AotSmokeTest/EricksonLopez.Concur
 All contributions must strictly observe the following architectural rules:
 
 1. **Zero-Allocation Structs (ADR-003)**:
-   - `ConcurrencyVersion`, `ConcurrencyVersion<T>`, `ExpectedVersion`, `ActualVersion`, `ConcurrencyToken`, `XminConcurrencyToken`, `SqlServerRowVersionToken`, and `OracleRowScnToken` MUST remain `readonly record struct` value types.
+   - `ConcurrencyVersion`, `ConcurrencyVersion<T>`, `ExpectedVersion`, `ActualVersion`, `ConcurrencyToken`, `XminConcurrencyToken`, and `OracleRowScnToken` MUST remain `readonly record struct` value types, and `SqlServerRowVersionToken` MUST remain an immutable `readonly struct` (cloning defensive `byte[]` buffers and formatting cached hex strings per ADR-003).
    - Do NOT introduce heap allocations, unnecessary boxing, or LINQ in hot paths (`IConcurrencyChecker`, `IConcurrencyController.VerifyVersion`).
 2. **Native AOT & Trimming Compatibility (ADR-004)**:
    - All code in `src/` must compile with `<IsAotCompatible>true</IsAotCompatible>` and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>`.
@@ -116,8 +116,10 @@ All contributions must strictly observe the following architectural rules:
    - `EricksonLopez.Concurrency` is strictly responsible for detecting, classifying, and reporting conflicts.
    - Retry loops, exponential backoff, and jitter belong in `EricksonLopez.Resilience` or the application layer. Never add circular dependencies to resilience libraries.
    - Distributed locks, sagas, and ORM coupling are permanently out of core scope.
-5. **One Type Per File**:
-   - Every top-level type (class, struct, interface, enum, record) in `src/` must reside in its own dedicated file matching the type name.
+5. **One Type Per File & Explicit Imports**:
+   - Every top-level type (class, struct, interface, enum, record) in `src/` must reside in its own dedicated file matching the type name (`Count == 1`).
+   - `<ImplicitUsings>disable</ImplicitUsings>` and `<Nullable>enable</Nullable>` are mandatory across all projects.
+   - Test methods follow the Roy Osherove naming standard `Method_Scenario_Result` (`ADR-038`).
 6. **No Invented APIs**:
    - Documentation, tests, and samples must reflect 100% real, verifiable APIs.
 
@@ -145,7 +147,7 @@ Before submitting a Pull Request, verify:
 - [ ] All 16 test suites pass (`dotnet test EricksonLopez.Concurrency.slnx`).
 - [ ] Architecture tests pass (`EricksonLopez.Concurrency.ArchitectureTests`).
 - [ ] Compliance auditor passes (`pwsh -File scripts/verify-compliance.ps1`).
-- [ ] Showcase runs successfully (`dotnet run --project samples/EricksonLopez.Concurrency.Showcase -- --run-all`).
+- [ ] Showcase runs successfully (`dotnet run --project samples/EricksonLopez.Concurrency.Showcase -- --all`).
 - [ ] XML documentation is complete for any new public types and methods (`CS1591` compliant).
 - [ ] Documentation in `docs/` is updated if behavior or contracts are modified.
 - [ ] If `src/` was modified: mutation testing passes for the affected package(s) (break threshold ≥ 95%).

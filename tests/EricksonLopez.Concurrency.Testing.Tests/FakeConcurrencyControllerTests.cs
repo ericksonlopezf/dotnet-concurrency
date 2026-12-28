@@ -130,12 +130,32 @@ public sealed class FakeConcurrencyControllerTests
             (e, ct) => ValueTask.FromResult(e));
         await actNullEntity.Should().ThrowAsync<ArgumentNullException>().WithParameterName("entity");
 
+        Func<Task> actWhitespaceId = async () => await fake.ExecuteCasAsync(
+            order,
+            ExpectedVersion.Specific(1),
+            "   ",
+            (e, ct) => ValueTask.FromResult(e));
+        await actWhitespaceId.Should().ThrowAsync<ArgumentException>().WithParameterName("entityId");
+
+        Action actWhitespaceVerifyVer = () => fake.VerifyVersion(order, ExpectedVersion.Specific(1), "");
+        actWhitespaceVerifyVer.Should().Throw<ArgumentException>().WithParameterName("entityId");
+
+        Action actWhitespaceVerifyTok = () => fake.VerifyToken(order, new StubToken("1"), " ");
+        actWhitespaceVerifyTok.Should().Throw<ArgumentException>().WithParameterName("entityId");
+
         Func<Task> actNullMutate = async () => await fake.ExecuteCasAsync(
             order,
             ExpectedVersion.Specific(1),
             "ord-1",
             null!);
         await actNullMutate.Should().ThrowAsync<ArgumentNullException>().WithParameterName("mutate");
+
+        Func<Task> actMutateReturnsNull = async () => await fake.ExecuteCasAsync<OrderAggregate>(
+            order,
+            ExpectedVersion.Specific(1),
+            "ord-1",
+            (_, _) => ValueTask.FromResult<OrderAggregate>(null!));
+        await actMutateReturnsNull.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
@@ -470,5 +490,64 @@ public sealed class FakeConcurrencyControllerTests
         result.IsSuccess.Should().BeTrue();
         order.Version.Should().Be(6);
         result.NewVersion.Should().Be(ConcurrencyVersion.From(6));
+    }
+
+    [Fact]
+    public async Task ConTest001_WhenVerifyHandlersCrossThreadAndConcurrentExecuteCas_ShouldNotDeadlockOrLoseVersionIncrements()
+    {
+        var fake = new FakeConcurrencyController();
+        var order = new MutableOrderAggregate { Id = "ord-con-test-001", Version = 1 };
+        var tokenOrder = new OrderAggregate { Id = "ord-con-test-001", Version = 1 };
+        var token = new StubToken("1");
+
+        // Handler queries FakeConcurrencyController on a background thread while VerifyVersion / VerifyToken is in progress.
+        // If FakeConcurrencyController invoked the handler while holding lock (_lock), Task.Run(...).GetAwaiter().GetResult() would deadlock.
+        fake.WhenVerifyVersion((_, _, _) =>
+        {
+            int count = Task.Run(() => fake.TotalInvocations).GetAwaiter().GetResult();
+            count.Should().BeGreaterThanOrEqualTo(1);
+            return null;
+        });
+
+        fake.WhenVerifyToken((_, _, _) =>
+        {
+            int count = Task.Run(() => fake.VerifyTokenInvocations.Count).GetAwaiter().GetResult();
+            count.Should().BeGreaterThanOrEqualTo(1);
+            return null;
+        });
+
+        fake.VerifyVersion(order, ExpectedVersion.Specific(1), order.Id).Should().BeNull();
+        fake.VerifyToken(tokenOrder, token, tokenOrder.Id).Should().BeNull();
+
+        const int workers = 32;
+        var startGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tasks = new Task[workers];
+        for (int i = 0; i < workers; i++)
+        {
+            tasks[i] = Task.Run(async () =>
+            {
+                await startGate.Task;
+                CasResult<MutableOrderAggregate> res = await fake.ExecuteCasAsync(
+                    order,
+                    ExpectedVersion.Any,
+                    order.Id,
+                    (e, _) => ValueTask.FromResult(e));
+                res.IsSuccess.Should().BeTrue();
+            });
+        }
+
+        startGate.TrySetResult();
+        await Task.WhenAll(tasks);
+
+        order.Version.Should().Be(1 + workers);
+        fake.ExecuteCasInvocations.Should().HaveCount(workers);
+
+        Func<Task> nullMutateResult = async () => await fake.ExecuteCasAsync(
+            order,
+            ExpectedVersion.Any,
+            order.Id,
+            (_, _) => ValueTask.FromResult<MutableOrderAggregate>(null!));
+        await nullMutateResult.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*returned a null entity*");
     }
 }

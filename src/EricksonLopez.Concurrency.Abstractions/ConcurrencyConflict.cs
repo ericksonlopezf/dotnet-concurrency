@@ -11,7 +11,7 @@ namespace EricksonLopez.Concurrency.Abstractions;
 /// </summary>
 public sealed record ConcurrencyConflict
 {
-    private static readonly IReadOnlyDictionary<string, string> EmptyMetadata =
+    private static readonly IReadOnlyDictionary<string, string> s_emptyMetadata =
         new ReadOnlyDictionary<string, string>(new Dictionary<string, string>());
 
     /// <summary>
@@ -114,7 +114,9 @@ public sealed record ConcurrencyConflict
         ExpectedToken = expectedToken;
         ActualToken = actualToken;
         Timestamp = timestamp ?? DateTimeOffset.UtcNow;
-        Metadata = metadata ?? EmptyMetadata;
+        Metadata = metadata is null || metadata.Count == 0
+            ? s_emptyMetadata
+            : new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(metadata, StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -161,6 +163,7 @@ public sealed record ConcurrencyConflict
     /// <param name="operation">The operation name during which the conflict occurred.</param>
     /// <param name="metadata">Additional contextual metadata.</param>
     /// <returns>A new <see cref="ConcurrencyConflict"/> configured for a token mismatch.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="expected"/> is <see langword="null"/>.</exception>
     public static ConcurrencyConflict TokenMismatch(
         string entityId,
         string entityType,
@@ -169,6 +172,8 @@ public sealed record ConcurrencyConflict
         string operation = "Update",
         IReadOnlyDictionary<string, string>? metadata = null)
     {
+        ArgumentNullException.ThrowIfNull(expected);
+
         string msg = actual is not null
             ? string.Format(CultureInfo.InvariantCulture, "Concurrency token mismatch on '{0}' with ID '{1}'. Expected '{2}', but found '{3}'.", entityType, entityId, expected.Value, actual.Value)
             : string.Format(CultureInfo.InvariantCulture, "Concurrency token mismatch on '{0}' with ID '{1}'. Expected '{2}', but row count affected was 0.", entityType, entityId, expected.Value);

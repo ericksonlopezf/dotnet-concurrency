@@ -1,4 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
+using System;
 using System.Diagnostics.CodeAnalysis;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.Diagnostics;
@@ -57,6 +58,31 @@ public sealed class OptimisticConcurrencyChecker : IConcurrencyChecker
             entityId: entityId,
             entityType: entityType,
             expected: expected ?? ConcurrencyToken.None,
+            actual: actual);
+
+        ConcurrencyDiagnostics.RecordConflict(null, nameof(ConcurrencyConflictType.TokenMismatch), entityType);
+        return false;
+    }
+
+    /// <inheritdoc />
+    public bool CheckToken<TToken>(
+        TToken expected,
+        TToken actual,
+        string entityId,
+        string entityType,
+        [NotNullWhen(false)] out ConcurrencyConflict? conflict)
+        where TToken : struct, IConcurrencyToken, IEquatable<TToken>
+    {
+        if (expected.Equals(actual))
+        {
+            conflict = null;
+            return true;
+        }
+
+        conflict = ConcurrencyConflict.TokenMismatch(
+            entityId: entityId,
+            entityType: entityType,
+            expected: expected,
             actual: actual);
 
         ConcurrencyDiagnostics.RecordConflict(null, nameof(ConcurrencyConflictType.TokenMismatch), entityType);
