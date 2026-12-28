@@ -16,12 +16,12 @@ namespace EricksonLopez.Concurrency.DependencyInjection;
 public static class ConcurrencyServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers core concurrency services including the default concurrency checker, controller, and rejection resolver.
+    /// Registers core concurrency services including the default concurrency checker (<c>Singleton</c>), controller (<c>Singleton</c>), and rejection resolver (<c>Transient</c>).
     /// </summary>
     /// <param name="services">The <see cref="IServiceCollection"/> to add services to.</param>
     /// <param name="configure">An optional action delegate to configure <see cref="ConcurrencyOptions"/>.</param>
     /// <returns>The <see cref="IServiceCollection"/> instance so that additional calls can be chained.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddEricksonLopezConcurrency(
         this IServiceCollection services,
         Action<ConcurrencyOptions>? configure = null)
@@ -43,13 +43,13 @@ public static class ConcurrencyServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers a custom domain-specific conflict resolver for the specified entity type.
+    /// Registers a custom domain-specific conflict resolver for the specified entity type with <c>Scoped</c> lifetime.
     /// </summary>
     /// <typeparam name="TEntity">The type of the domain entity or aggregate root.</typeparam>
     /// <typeparam name="TResolver">The type of the custom conflict resolver implementation.</typeparam>
     /// <param name="services">The <see cref="IServiceCollection"/> to add the resolver to.</param>
     /// <returns>The <see cref="IServiceCollection"/> instance so that additional calls can be chained.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddConflictResolver<TEntity, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TResolver>(this IServiceCollection services)
         where TEntity : class
         where TResolver : class, IConcurrencyConflictResolver<TEntity>

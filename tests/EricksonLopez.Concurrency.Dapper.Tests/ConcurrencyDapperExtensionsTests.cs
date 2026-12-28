@@ -325,4 +325,116 @@ public sealed class ConcurrencyDapperExtensionsTests : IDisposable
         var ex = await act.Should().ThrowAsync<InvalidOperationException>();
         ex.WithMessage("Optimistic update affected 2 rows for entity 'prod-1' of type 'Product'. Expected exactly 1 row.");
     }
+
+    [Fact]
+    public async Task ExecuteOptimisticAsync_ExpectedVersionAny_And_NegativeRowsAffected_ShouldThrowWithDiagnosticMessages()
+    {
+        Func<Task> anyAct = async () => await _connection.ExecuteOptimisticAsync(
+            "UPDATE products SET name = 'X' WHERE id = 'prod-1';",
+            null,
+            ExpectedVersion.Any,
+            "prod-1",
+            "Product");
+        await anyAct.Should().ThrowAsync<ArgumentException>()
+            .WithParameterName("expectedVersion")
+            .WithMessage("*ExpectedVersion.Any*");
+
+        using var noCountConn = new FixedRowsAffectedDbConnection(-1);
+        Func<Task> negVerAct = async () => await noCountConn.ExecuteOptimisticAsync(
+            "UPDATE products SET name = 'X' WHERE id = 'prod-1' AND version = 1;",
+            null,
+            ExpectedVersion.Specific(1),
+            "prod-1",
+            "Product");
+        await negVerAct.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*affected -1 rows*Ensure SET NOCOUNT OFF is active*");
+
+        Func<Task> negTokAct = async () => await noCountConn.ExecuteOptimisticTokenAsync(
+            "UPDATE products SET name = 'X' WHERE id = 'prod-1' AND token = 't1';",
+            null,
+            new ConcurrencyToken("t1", "Custom"),
+            "prod-1",
+            "Product");
+        await negTokAct.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*affected -1 rows*Ensure SET NOCOUNT OFF is active*");
+    }
+
+    private sealed class FixedRowsAffectedDbConnection(int rows) : System.Data.Common.DbConnection
+    {
+        private string _connectionString = string.Empty;
+        [System.Diagnostics.CodeAnalysis.AllowNull]
+        public override string ConnectionString { get => _connectionString; set => _connectionString = value ?? string.Empty; }
+        public override string Database => "Fake";
+        public override string DataSource => "Fake";
+        public override string ServerVersion => "1.0";
+        public override ConnectionState State => ConnectionState.Open;
+        public override void ChangeDatabase(string databaseName) { }
+        public override void Close() { }
+        public override void Open() { }
+        protected override System.Data.Common.DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) => throw new NotSupportedException();
+        protected override System.Data.Common.DbCommand CreateDbCommand() => new FixedRowsAffectedDbCommand(this, rows);
+    }
+
+    private sealed class FixedRowsAffectedDbCommand(System.Data.Common.DbConnection connection, int rows) : System.Data.Common.DbCommand
+    {
+        private readonly FakeParamCollection _parameters = new();
+        private string _commandText = string.Empty;
+        [System.Diagnostics.CodeAnalysis.AllowNull]
+        public override string CommandText { get => _commandText; set => _commandText = value ?? string.Empty; }
+        public override int CommandTimeout { get; set; }
+        public override CommandType CommandType { get; set; }
+        public override bool DesignTimeVisible { get; set; }
+        public override UpdateRowSource UpdatedRowSource { get; set; }
+        protected override System.Data.Common.DbConnection? DbConnection { get; set; } = connection;
+        protected override System.Data.Common.DbParameterCollection DbParameterCollection => _parameters;
+        protected override System.Data.Common.DbTransaction? DbTransaction { get; set; }
+        public override void Cancel() { }
+        public override int ExecuteNonQuery() => rows;
+        public override Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken) => Task.FromResult(rows);
+        public override object? ExecuteScalar() => null;
+        public override void Prepare() { }
+        protected override System.Data.Common.DbParameter CreateDbParameter() => new FakeDbParam();
+        protected override System.Data.Common.DbDataReader ExecuteDbDataReader(CommandBehavior behavior) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeDbParam : System.Data.Common.DbParameter
+    {
+        private string _parameterName = string.Empty;
+        private string _sourceColumn = string.Empty;
+        public override DbType DbType { get; set; }
+        public override ParameterDirection Direction { get; set; }
+        public override bool IsNullable { get; set; }
+        [System.Diagnostics.CodeAnalysis.AllowNull]
+        public override string ParameterName { get => _parameterName; set => _parameterName = value ?? string.Empty; }
+        [System.Diagnostics.CodeAnalysis.AllowNull]
+        public override string SourceColumn { get => _sourceColumn; set => _sourceColumn = value ?? string.Empty; }
+        public override object? Value { get; set; }
+        public override bool SourceColumnNullMapping { get; set; }
+        public override int Size { get; set; }
+        public override void ResetDbType() { }
+    }
+
+    private sealed class FakeParamCollection : System.Data.Common.DbParameterCollection
+    {
+        private readonly System.Collections.Generic.List<object> _items = new();
+        public override int Count => _items.Count;
+        public override object SyncRoot => _items;
+        public override int Add(object value) { _items.Add(value); return _items.Count - 1; }
+        public override void AddRange(Array values) { foreach (object v in values) _items.Add(v); }
+        public override void Clear() => _items.Clear();
+        public override bool Contains(object value) => _items.Contains(value);
+        public override bool Contains(string value) => false;
+        public override void CopyTo(Array array, int index) => ((System.Collections.ICollection)_items).CopyTo(array, index);
+        public override System.Collections.IEnumerator GetEnumerator() => _items.GetEnumerator();
+        public override int IndexOf(object value) => _items.IndexOf(value);
+        public override int IndexOf(string parameterName) => -1;
+        public override void Insert(int index, object value) => _items.Insert(index, value);
+        public override void Remove(object value) => _items.Remove(value);
+        public override void RemoveAt(int index) => _items.RemoveAt(index);
+        public override void RemoveAt(string parameterName) { }
+        protected override System.Data.Common.DbParameter GetParameter(int index) => (System.Data.Common.DbParameter)_items[index];
+        protected override System.Data.Common.DbParameter GetParameter(string parameterName) => throw new NotSupportedException();
+        protected override void SetParameter(int index, System.Data.Common.DbParameter value) => _items[index] = value;
+        protected override void SetParameter(string parameterName, System.Data.Common.DbParameter value) => throw new NotSupportedException();
+    }
 }

@@ -79,7 +79,7 @@ This distinction must be clearly communicated in documentation. See `docs/mediat
 
 ### ADR-007 Addendum: ExecuteCasAsync Thread-Safety Boundary
 
-`ExecuteCasAsync` is **safe for sequential use** within a single execution context (e.g., a single command handler invocation). In earlier versions (v1.0), in-memory mutual exclusion was left to application-level synchronization. In v2.0.0 (see [ADR-013](#adr-013-in-memory-striped-lock-pooling-and-reentrancy-guards-for-cas-operations)), `ConcurrencyController` incorporated striped `RefCountedLock` pooling and `AsyncLocal` reentrancy tracking, ensuring safe in-memory mutual exclusion per entity ID with configurable timeouts. The ultimate source of truth for cross-process concurrency correctness remains the **database write path** (version-conditioned UPDATE).
+`ExecuteCasAsync` is **safe for sequential use** within a single execution context (e.g., a single command handler invocation). In earlier versions (v1.0), in-memory mutual exclusion was left to application-level synchronization. In v2.0.0 (see [ADR-013](#adr-013-in-memory-striped-lock-pooling-and-reentrancy-guards-for-cas-operations)), `ConcurrencyController` incorporated striped `RefCountedLock` pooling and `AsyncLocal` reentrancy tracking; in v3.0.0 (`BC-014`), reentrancy tracking was isolated per `ConcurrencyController` instance so independent controllers do not false-positive collide. The ultimate source of truth for cross-process concurrency correctness remains the **database write path** (version-conditioned UPDATE).
 
 ---
 
@@ -143,7 +143,7 @@ This distinction must be clearly communicated in documentation. See `docs/mediat
 
 - **Status**: Accepted
 - **Context**: In-process concurrent CAS mutations on hot in-memory state require mutual exclusion per entity ID. Previous iterations left synchronization to callers, causing either omitted locks or self-deadlocks in reentrant domain flows.
-- **Decision**: In v2.0.0, implement an internal zero-allocation striped lock pool (`RefCountedLock`) with automatic reference-counted cleanup, `AsyncLocal<ReentrancyNode>` fail-fast reentrancy detection rejecting recursive CAS calls with `InvalidOperationException`, configurable dual timeouts (`DefaultMaxAcquisitionTimeout`, `DefaultMaxExecutionTimeout` on `ConcurrencyOptions`), and `IMutableVersionedEntity` support for in-place mutation.
+- **Decision**: In v2.0.0, implement an internal zero-allocation striped lock pool (`RefCountedLock`) with automatic reference-counted cleanup, `AsyncLocal<ReentrancyNode>` fail-fast reentrancy detection rejecting recursive CAS calls with `InvalidOperationException` (scoped per `ConcurrencyController` instance as of v3.0.0 `BC-014`), configurable dual timeouts (`DefaultMaxAcquisitionTimeout`, `DefaultMaxExecutionTimeout` on `ConcurrencyOptions`), and `IMutableVersionedEntity` support for in-place mutation.
 - **Consequences**: Out-of-the-box thread safety for in-memory CAS mutations; zero unbounded memory leaks; fail-fast prevention of re-entrant self-deadlocks; bounded latency under high contention.
 - **Reference**: See [`adr-013-in-memory-striped-lock-pooling-and-reentrancy-guards.md`](adr/adr-013-in-memory-striped-lock-pooling-and-reentrancy-guards.md).
 

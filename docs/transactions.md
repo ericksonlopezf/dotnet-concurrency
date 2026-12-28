@@ -2,7 +2,7 @@
 
 ## 1. Concurrency vs Transactions
 
-`EricksonLopez.Concurrency` and `EricksonLopez.Transactions` address orthogonal concerns:
+`EricksonLopez.Concurrency` and `EricksonLopez.Transaction` address orthogonal concerns:
 
 ```text
 Concurrency

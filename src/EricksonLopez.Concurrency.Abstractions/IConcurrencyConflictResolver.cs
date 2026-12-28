@@ -18,7 +18,7 @@ public interface IConcurrencyConflictResolver<TEntity>
     /// <param name="currentDatabaseEntity">The current persistent entity state retrieved from storage, or <see langword="null"/> if deleted or missing.</param>
     /// <param name="conflict">The conflict descriptor containing diagnostic and contextual metadata.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
-    /// <returns>A value task representing the asynchronous operation. The task result contains the <see cref="ConflictResolution{TEntity}"/> outcome.</returns>
+    /// <returns>A <see cref="ValueTask{TResult}"/> representing the asynchronous (or synchronously completed) operation. The result contains the <see cref="ConflictResolution{TEntity}"/> outcome.</returns>
     ValueTask<ConflictResolution<TEntity>> ResolveAsync(
         TEntity proposedEntity,
         TEntity? currentDatabaseEntity,

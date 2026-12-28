@@ -67,8 +67,10 @@ Forensic diagnostic guide and solutions for common concurrency, persistence, and
     ```csharp
     await controller.ExecuteCasAsync(order, expected, order.Id, (current, ct) =>
     {
-        return current with { Status = "Confirmed", Version = current.Version + 1 };
+        return ValueTask.FromResult(current with { Status = "Confirmed", Version = current.Version + 1 });
     });
+
+    public sealed record ImmutableOrder(string Id, string Status, long Version) : IVersionedEntity;
     ```
 
 ---

@@ -121,12 +121,18 @@ public sealed class OptimisticConcurrencyCheckerTests
     {
         var actual = new ConcurrencyToken("token-xyz", "Opaque");
 
-        bool isValid = _checker.CheckToken(null!, actual, "doc_10", "Document", out ConcurrencyConflict? conflict);
+        bool isValid = _checker.CheckToken((IConcurrencyToken)null!, (IConcurrencyToken)actual, "doc_10", "Document", out ConcurrencyConflict? conflict);
 
         isValid.Should().BeFalse();
         conflict.Should().NotBeNull();
         conflict!.ConflictType.Should().Be(ConcurrencyConflictType.TokenMismatch);
         conflict.ExpectedToken.Should().Be(ConcurrencyToken.None);
         conflict.ActualToken.Should().Be(actual);
+
+        // Polymorphic interface overload match & mismatch
+        _checker.CheckToken((IConcurrencyToken)actual, (IConcurrencyToken)actual, "doc_10", "Document", out ConcurrencyConflict? okConflict).Should().BeTrue();
+        okConflict.Should().BeNull();
+        _checker.CheckToken((IConcurrencyToken)actual, (IConcurrencyToken)ConcurrencyToken.From("other"), "doc_10", "Document", out ConcurrencyConflict? mismatchConflict).Should().BeFalse();
+        mismatchConflict.Should().NotBeNull();
     }
 }

@@ -43,18 +43,16 @@ Both MySQL and MariaDB classifiers handle common storage engine error codes:
 
 | Error Code | Condition | Classification |
 |---|---|---|
-| `1213` | Deadlock found when trying to get lock | `Deadlock` (Transient) |
-| `1205` | Lock wait timeout exceeded | `LockNotAvailable` (Non-transient) |
-| `1062` | Duplicate entry for key | `UniqueViolation` (Permanent) |
+| `1213` | Deadlock found when trying to get lock | `Deadlock` (`Transient`) |
+| `1205`, `3572` | Lock wait timeout exceeded or `FOR UPDATE NOWAIT` lock unavailable | `LockUnavailable` (`Transient`) |
+| `1062` | Duplicate entry for key | `AlreadyExists` (`StaleState`) |
 
 ---
 
 ## 3. Dependency Injection
 
 ```csharp
-// For MySQL:
+// Optional composition-root markers (MySql/MariaDb error classifiers are stateless/static)
 builder.Services.AddEricksonLopezConcurrencyMySql();
-
-// For MariaDB:
 builder.Services.AddEricksonLopezConcurrencyMariaDb();
 ```

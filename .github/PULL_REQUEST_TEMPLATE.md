@@ -25,8 +25,10 @@ Before submitting this PR, please verify the following:
 - [ ] I have performed a self-review of my own code.
 - [ ] I have updated the `CHANGELOG.md` (if applicable).
 - [ ] I have added/updated unit tests or integration tests.
-- [ ] Local build passes (`dotnet build EricksonLopez.Concurrency.slnx -c Release`).
-- [ ] Local tests pass (`dotnet test EricksonLopez.Concurrency.slnx`).
-- [ ] I verified compliance using `./scripts/verify-compliance.ps1`.
-- [ ] Stryker mutation testing maintains the **95%** mutation score threshold.
-- [ ] Benchmarks confirmed no regressions.
+- [ ] Local build passes (`dotnet build EricksonLopez.Concurrency.slnx -c Release`) with 0 warnings (`TreatWarningsAsErrors=true`, `CS1591 = 0`).
+- [ ] Local tests pass (`dotnet test EricksonLopez.Concurrency.slnx -c Release`) with Roy Osherove naming (`Method_Scenario_Result`).
+- [ ] Showcase runs successfully (`dotnet run --project samples/EricksonLopez.Concurrency.Showcase -- --all`).
+- [ ] `<ImplicitUsings>disable</ImplicitUsings>` and exact `Count == 1` top-level type per `.cs` file preserved in `src/`.
+- [ ] I verified compliance using `pwsh -File ./scripts/verify-compliance.ps1`.
+- [ ] Stryker mutation testing maintains the **>= 95%** break threshold (`stryker-*-config.json`).
+- [ ] Benchmarks confirmed no regressions (<= 5% latency regression vs baseline, 0 B on zero-alloc paths).

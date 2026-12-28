@@ -7,25 +7,13 @@ using EricksonLopez.Concurrency.Showcase.Models;
 
 namespace EricksonLopez.Concurrency.Showcase.Levels;
 
-/// <summary>
-/// Provides demonstrations of real-world use cases including domain models, strongly-typed versions, and concurrency tokens.
-/// </summary>
-public static class Level03_RealWorldUseCases
+public sealed class Level03_RealWorldUseCases : ILevel
 {
-    /// <summary>
-    /// Executes the real-world use cases demonstration.
-    /// </summary>
-    /// <remarks>
-    /// Cookbook: Level 03 — Real-World Use Cases.
-    /// Prerequisites: Level01 (VerifyVersion basics), Level02 (DI setup).
-    /// Concepts: ExpectedVersion semantics (Specific/New/Exists/Any), ConcurrencyVersion&lt;T&gt; typed versions,
-    ///            ConcurrencyToken ETags, IConcurrencyChecker direct use, default(ExpectedVersion) behavior.
-    /// APIs: ExpectedVersion.New/Exists/Any/Specific(), ConcurrencyVersion.TryParse(), ActualVersion.From()/NotFound,
-    ///        ConcurrencyToken.NewGuid()/From(), IConcurrencyChecker.CheckVersion()/CheckToken().
-    /// Complexity: Intermediate.
-    /// Next: Level04_AdvancedIntegration for Dapper and Result monad.
-    /// </remarks>
-    /// <returns>A task representing the asynchronous operation.</returns>
+    public int LevelNumber => 3;
+
+    public string Title => "Real-World Use Cases (Typed Versions & ETags)";
+
+    Task ILevel.RunAsync() => RunAsync();
     public static Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
@@ -36,9 +24,7 @@ public static class Level03_RealWorldUseCases
 
         var checker = OptimisticConcurrencyChecker.Instance;
 
-        // -------------------------------------------------------------
         // USE CASE 1: ExpectedVersion Semantics (New, Exists, Any, Specific)
-        // -------------------------------------------------------------
         Console.WriteLine("\n--- Case 1: ExpectedVersion Semantics (Creation vs Mutation) ---");
 
         // ExpectedVersion has four semantic kinds: Specific, New, Exists, Any.
@@ -88,9 +74,7 @@ public static class Level03_RealWorldUseCases
         bool isAnyValid = ExpectedVersion.Any.Matches(new ConcurrencyVersion(existingInventory.Version));
         Console.WriteLine($"[D] Expecting ANY version (bypassing optimistic checks): Matches={isAnyValid}");
 
-        // -------------------------------------------------------------
         // USE CASE 2: Strongly-Typed Versions & Parsing
-        // -------------------------------------------------------------
         Console.WriteLine("\n--- Case 2: Strongly-Typed Versions (ConcurrencyVersion<TEntity>) & Parsing ---");
 
         var bankAccount = new BankAccount("ACC-4001", "Grace Hopper", 10000.00m, version: 10);
@@ -110,9 +94,7 @@ public static class Level03_RealWorldUseCases
         ActualVersion actualMissing = ActualVersion.NotFound;
         Console.WriteLine($"    - ActualVersion (Exists): {actualFound}, ActualVersion (NotFound): {actualMissing}");
 
-        // -------------------------------------------------------------
         // USE CASE 3: Opaque Concurrency Tokens / Binary & Guid ETags
-        // -------------------------------------------------------------
         Console.WriteLine("\n--- Case 3: Opaque Concurrency Token / HTTP ETag Validation ---");
 
         var initialToken = ConcurrencyToken.NewGuid();

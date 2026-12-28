@@ -146,6 +146,7 @@ public sealed class ConcurrencyConflictMiddlewareTests
         await middleware.InvokeAsync(context);
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        context.Response.ContentType.Should().Be("application/problem+json");
         context.Response.Headers[HeaderNames.ETag].ToString().Should().Be("W/\"token-v123\"");
         context.Response.Headers.Should().NotContainKey("X-Initial-Header");
         logger.Logs.Should().ContainSingle(l => l.Level == LogLevel.Information);

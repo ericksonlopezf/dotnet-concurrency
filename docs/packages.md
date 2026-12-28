@@ -6,21 +6,21 @@ Complete reference for all **13 NuGet packages** published by `EricksonLopez.Con
 
 ## 1. Package Matrix
 
-| Package | NuGet ID | Layer | Target Frameworks | Direct Dependencies |
+| Package | NuGet ID | Layer | Target Framework | Direct Dependencies |
 |---|---|---|---|---|
-| [Abstractions](#abstractions) | `EricksonLopez.Concurrency.Abstractions` | Abstractions | `net8.0`, `net9.0`, `net10.0` | *(none)* |
-| [Core](#core) | `EricksonLopez.Concurrency` | Core | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Logging.Abstractions`, `Microsoft.Extensions.Options`, `OpenTelemetry.Api` |
-| [Testing](#testing) | `EricksonLopez.Concurrency.Testing` | Testing | `net8.0`, `net9.0`, `net10.0` | `Abstractions` |
-| [AspNetCore](#aspnetcore) | `EricksonLopez.Concurrency.AspNetCore` | Web Integration | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `Microsoft.AspNetCore.App` (framework ref) |
-| [Result](#result) | `EricksonLopez.Concurrency.Result` | Ecosystem Integration | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `Core`, `EricksonLopez.Result` |
-| [Mediator](#mediator) | `EricksonLopez.Concurrency.Mediator` | Ecosystem Integration | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `Core`, `EricksonLopez.Mediator`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
-| [Dapper](#dapper) | `EricksonLopez.Concurrency.Dapper` | Infrastructure | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `Core`, `Dapper`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
-| [PostgreSql](#postgresql) | `EricksonLopez.Concurrency.PostgreSql` | Database Dialect | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `Core`, `Npgsql`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
-| [SqlServer](#sqlserver) | `EricksonLopez.Concurrency.SqlServer` | Database Dialect | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `Microsoft.Data.SqlClient`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
-| [MySql](#mysql) | `EricksonLopez.Concurrency.MySql` | Database Dialect | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `MySqlConnector`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
-| [MariaDb](#mariadb) | `EricksonLopez.Concurrency.MariaDb` | Database Dialect | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `MySqlConnector`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
-| [Oracle](#oracle) | `EricksonLopez.Concurrency.Oracle` | Database Dialect | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `Oracle.ManagedDataAccess.Core`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
-| [Sqlite](#sqlite) | `EricksonLopez.Concurrency.Sqlite` | Database Dialect | `net8.0`, `net9.0`, `net10.0` | `Abstractions`, `Microsoft.Data.Sqlite`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
+| [Abstractions](#abstractions) | `EricksonLopez.Concurrency.Abstractions` | Abstractions | `net10.0` | *(none)* |
+| [Core](#core) | `EricksonLopez.Concurrency` | Core | `net10.0` | `Abstractions`, `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Options` |
+| [Testing](#testing) | `EricksonLopez.Concurrency.Testing` | Testing | `net10.0` | `Abstractions` |
+| [AspNetCore](#aspnetcore) | `EricksonLopez.Concurrency.AspNetCore` | Web Integration | `net10.0` | `Abstractions`, `Microsoft.AspNetCore.App` (framework ref) |
+| [Result](#result) | `EricksonLopez.Concurrency.Result` | Ecosystem Integration | `net10.0` | `Abstractions`, `EricksonLopez.Result` |
+| [Mediator](#mediator) | `EricksonLopez.Concurrency.Mediator` | Ecosystem Integration | `net10.0` | `Abstractions`, `Core`, `EricksonLopez.Mediator`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
+| [Dapper](#dapper) | `EricksonLopez.Concurrency.Dapper` | Infrastructure | `net10.0` | `Abstractions`, `Core`, `Dapper`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
+| [PostgreSql](#postgresql) | `EricksonLopez.Concurrency.PostgreSql` | Database Dialect | `net10.0` | `Abstractions`, `Npgsql`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
+| [SqlServer](#sqlserver) | `EricksonLopez.Concurrency.SqlServer` | Database Dialect | `net10.0` | `Abstractions`, `Microsoft.Data.SqlClient`, `System.Security.Cryptography.Pkcs` *(CVE pin)*, `Microsoft.Extensions.DependencyInjection.Abstractions` |
+| [MySql](#mysql) | `EricksonLopez.Concurrency.MySql` | Database Dialect | `net10.0` | `Abstractions`, `MySqlConnector`, `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Logging.Abstractions` |
+| [MariaDb](#mariadb) | `EricksonLopez.Concurrency.MariaDb` | Database Dialect | `net10.0` | `Abstractions`, `MySqlConnector`, `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Logging.Abstractions` |
+| [Oracle](#oracle) | `EricksonLopez.Concurrency.Oracle` | Database Dialect | `net10.0` | `Abstractions`, `Oracle.ManagedDataAccess.Core`, `System.Security.Cryptography.Pkcs` *(CVE pin)*, `Microsoft.Extensions.DependencyInjection.Abstractions` |
+| [Sqlite](#sqlite) | `EricksonLopez.Concurrency.Sqlite` | Database Dialect | `net10.0` | `Abstractions`, `Microsoft.Data.Sqlite`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
 
 ---
 
@@ -82,6 +82,7 @@ Mock-free testing utilities. Contains:
 ASP.NET Core integration. Contains:
 - `ConcurrencyConflictMiddleware`: Catches unhandled `ConcurrencyException` and returns RFC 7807 HTTP 409 Conflict responses
 - `ConcurrencyProblemDetails`: RFC 7807 `ProblemDetails` model with conflict metadata
+- `ConcurrencyProblemDetailsJsonContext`: Source-generated `JsonSerializerContext` for Native AOT HTTP 409 serialization
 - Minimal API extensions: `Results.Extensions.ConcurrencyConflict(conflict)`
 - HTTP header helpers: `GetExpectedConcurrencyToken`, `GetExpectedConcurrencyVersion`, `SetConcurrencyETag`
 - DI extension: `services.AddConcurrencyAspNetCore()`
@@ -117,7 +118,7 @@ CQRS pipeline integration with `EricksonLopez.Mediator`. Contains:
 - `IConcurrencyAwareRequest`: Marker interface for commands with concurrency constraints
 - `IConcurrencyAwareRequest<TResponse>`: Typed contract for `ExpectedVersion`-aware CQRS commands
 - `ConcurrencyBehavior<TRequest, TResponse>`: Observability pipeline behavior (`sealed class`) creating OpenTelemetry spans and recording conflict metrics (observability-only — version enforcement must occur at handler boundary, per ADR-005)
-- DI extension: `services.AddConcurrencyMediatorBehavior()`
+- DI extensions: `services.AddConcurrencyMediatorBehavior()` and closed-generic `services.AddConcurrencyMediatorBehavior<TRequest, TResponse>()` (for Native AOT value-type responses)
 
 **Install**: `dotnet add package EricksonLopez.Concurrency.Mediator`
 
@@ -133,6 +134,7 @@ Zero-roundtrip Dapper integration. Contains:
 - `ConcurrencyDapperExtensions.ExecuteOptimisticAsync`: Executes parameterized SQL and detects 0 rows affected as `ConcurrencyConflict.VersionMismatch`
 - `ConcurrencyDapperExtensions.ExecuteOptimisticTokenAsync`: Token-based variant
 - `OptimisticUpdateBuilder.BuildVersionedUpdate`: Generates `UPDATE ... SET version = version + 1 WHERE id = @Id AND version = @ExpectedVersion` SQL with optional multi-tenancy (`tenant_id`) clause
+- `UInt32BigIntTypeHandler`: Maps `uint` concurrency counters to SQL `BIGINT` (`DbType.Int64`) with checked overflow hydration
 - DI extension: `services.AddEricksonLopezConcurrencyDapper()`
 
 **Install**: `dotnet add package EricksonLopez.Concurrency.Dapper`
@@ -149,6 +151,7 @@ PostgreSQL adapter. Contains:
 - `XminConcurrencyToken`: `IConcurrencyToken` wrapping the 32-bit system `xmin` transaction ID column
 - `PostgreSqlConcurrencyErrorClassifier`: SQLSTATE classifier for `40001` (serialization failure), `40P01` (deadlock), `55P03` (lock unavailable), `23505` (unique violation)
 - `PostgreSqlLockExtensions.WithLock(mode)`: Appends `FOR UPDATE`, `FOR UPDATE NOWAIT`, `FOR UPDATE SKIP LOCKED`, `FOR SHARE`, `FOR NO KEY UPDATE` clauses
+- `RowVersionTypeHandler`: Binds `uint` and `XminConcurrencyToken` parameters as `DbType.Int64` with checked `uint` hydration
 - DI extension: `services.AddEricksonLopezConcurrencyPostgreSql()`
 
 **Install**: `dotnet add package EricksonLopez.Concurrency.PostgreSql`

@@ -7,12 +7,12 @@ namespace EricksonLopez.Concurrency.Abstractions;
 /// </summary>
 public enum ExpectedVersionKind : byte
 {
-    /// <summary>Matches an exact, specific numeric version. Note: This is the default state (0), which means <c>default(ExpectedVersion)</c> strictly expects version 0 (New/Uninitialized) by default.</summary>
+    /// <summary>Specifies matching an exact numeric version. Because this is the default value (<c>0</c>), <c>default(ExpectedVersion)</c> expects version <c>0</c> rather than any version.</summary>
     Specific = 0,
-    /// <summary>Matches any version (disables optimistic version mismatch check).</summary>
+    /// <summary>Specifies matching any version, disabling the optimistic version mismatch check.</summary>
     Any = 1,
-    /// <summary>Expects that the target entity does not yet exist (version 0 / None).</summary>
+    /// <summary>Specifies expecting that the target entity does not yet exist (version <c>0</c> / <see cref="ConcurrencyVersion.None"/>).</summary>
     New = 2,
-    /// <summary>Expects that the target entity exists with any non-zero version.</summary>
+    /// <summary>Specifies expecting that the target entity exists with any non-zero version.</summary>
     Exists = 3
 }

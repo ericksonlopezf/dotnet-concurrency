@@ -15,6 +15,6 @@
 
 ## 2. Security Threat Model
 
-1. **Information Leakage via Error Messages**: `ConcurrencyErrors` sanitized metadata prevents internal database stack traces or SQL connection strings from leaking to public HTTP consumers.
-2. **Timing Attacks on Token Validation**: `ConcurrencyToken.Equals` compares opaque token strings using constant-time evaluation properties where appropriate.
-3. **Cross-Tenant State Modification**: Guaranteed prevented by enforcing tenant compound keys and PostgreSQL RLS compatibility.
+1. **Information Leakage via Error Messages**: `ConcurrencyErrors` sanitized metadata prevents internal database stack traces or SQL connection strings from leaking to public HTTP consumers. Avoid passing raw driver exception strings directly as conflict messages returned to untrusted clients.
+2. **Non-Cryptographic Token Comparison**: `ConcurrencyToken.Equals` and `SqlServerRowVersionToken.Equals` use standard ordinal / sequence equality (`StringComparison.Ordinal` / `SequenceEqual`), not constant-time cryptographic comparison (`CryptographicOperations.FixedTimeEquals`), because optimistic concurrency tokens and ETags are public state validators rather than authentication secrets. Never embed HMAC secrets or bearer tokens inside an ETag.
+3. **Cross-Tenant State Modification & In-Memory Key Isolation**: Prevent SQL cross-tenant writes via `OptimisticUpdateBuilder` `tenantColumn` predicates combined with transaction-scoped PostgreSQL RLS (`SELECT set_config('app.current_tenant_id', @TenantId, true)`), and encode length-prefixed composite keys (`$"{tenantId.Length}:{tenantId}:{entityId}"`) when calling in-memory `IConcurrencyController.ExecuteCasAsync` so distinct tenants with identical local IDs or ambiguous prefixes (`("org_a","1")` vs `("org","a_1")`) never collide on the same semaphore.

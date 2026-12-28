@@ -11,10 +11,13 @@ Every public API, integration pattern, and architectural decision is demonstrate
 
 ```powershell
 # Run the full showcase suite (all 12 levels, non-interactive)
-dotnet run --project samples/EricksonLopez.Concurrency.Showcase/ -c Release
+dotnet run --project samples/EricksonLopez.Concurrency.Showcase/EricksonLopez.Concurrency.Showcase.csproj -c Release -- --all
+
+# Short flag alias
+dotnet run --project samples/EricksonLopez.Concurrency.Showcase/EricksonLopez.Concurrency.Showcase.csproj -c Release -- -a
 
 # Interactive menu (choose individual levels)
-dotnet run --project samples/EricksonLopez.Concurrency.Showcase/ -c Release -- --menu
+dotnet run --project samples/EricksonLopez.Concurrency.Showcase/EricksonLopez.Concurrency.Showcase.csproj -c Release -- --menu
 ```
 
 Expected terminal output ends with:
@@ -113,7 +116,7 @@ The Showcase uses three purpose-built domain models that represent the three ent
 | `Transient` | Transient | DB deadlock, serialization failure |
 | `Retryable` | Transient | Version mismatch (safe to reload + retry) |
 | `NonRetryable` | Permanent | Token mismatch (needs client re-read) |
-| `StaleState` | Permanent | Entity moved far ahead |
+| `StaleState` | Transient | Entity moved ahead; reload state and reapply domain invariant |
 | `Fatal` | Permanent | Corruption or configuration error |
 
 ---
@@ -122,17 +125,13 @@ The Showcase uses three purpose-built domain models that represent the three ent
 
 ```powershell
 # Full suite (CI-friendly)
-dotnet run --project samples/EricksonLopez.Concurrency.Showcase/ -c Release
+dotnet run --project samples/EricksonLopez.Concurrency.Showcase/EricksonLopez.Concurrency.Showcase.csproj -c Release -- --all
 
 # Interactive menu
-dotnet run --project samples/EricksonLopez.Concurrency.Showcase/ -c Release -- --menu
-
-# Specific level (non-interactive mode selects level number at prompt)
-dotnet run --project samples/EricksonLopez.Concurrency.Showcase/ -c Release -- --menu
-# then type: 5 [Enter]
+dotnet run --project samples/EricksonLopez.Concurrency.Showcase/EricksonLopez.Concurrency.Showcase.csproj -c Release -- --menu
 
 # Build only
-dotnet build samples/EricksonLopez.Concurrency.Showcase/ -c Release
+dotnet build samples/EricksonLopez.Concurrency.Showcase/EricksonLopez.Concurrency.Showcase.csproj -c Release -warnaserror
 ```
 
 ---

@@ -283,5 +283,22 @@ public sealed class SqlServerErrorClassifierTests
         ConcurrencyConflict? conflict = SqlServerErrorClassifier.ToConcurrencyConflict(sqlEx, "user_1", "User");
 
         conflict.Should().BeNull();
+
+        // Exception overload & AggregateException traversal across all error numbers
+        Action nullEx = () => SqlServerErrorClassifier.ToConcurrencyConflict((Exception)null!, "u1", "User");
+        nullEx.Should().Throw<ArgumentNullException>().WithParameterName("exception");
+
+        foreach (int code in new[] { 1205, 3960, 3961, 1222, 2601, 2627 })
+        {
+            var agg = new AggregateException(new InvalidOperationException("first"), CreateSqlException(code, "err"));
+            SqlServerErrorClassifier.ToConcurrencyConflict((Exception)agg, "u1", "User").Should().NotBeNull();
+        }
+
+        var aggTransient = new AggregateException(new InvalidOperationException("first"), new TimeoutException("timed out"));
+        SqlServerErrorClassifier.IsTransient(aggTransient).Should().BeTrue();
+
+        var aggNonMatch = new AggregateException(new InvalidOperationException("first"), CreateSqlException(102, "syntax"));
+        SqlServerErrorClassifier.ToConcurrencyConflict((Exception)aggNonMatch, "u1", "User").Should().BeNull();
+        SqlServerErrorClassifier.IsTransient(aggNonMatch).Should().BeFalse();
     }
 }

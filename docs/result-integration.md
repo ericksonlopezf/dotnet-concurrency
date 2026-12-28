@@ -2,7 +2,7 @@
 
 ## 1. Concurrency Errors
 
-`EricksonLopez.Concurrency.Result` integrates seamlessly with `EricksonLopez.Result`, providing factory methods that produce typed `Error` instances with `ErrorType.Conflict` and structured diagnostic metadata:
+`EricksonLopez.Concurrency.Result` integrates directly with `EricksonLopez.Result`, providing factory methods that produce typed `Error` instances with `ErrorType.Conflict` and structured diagnostic metadata:
 
 ```csharp
 // Factory from structured conflict:

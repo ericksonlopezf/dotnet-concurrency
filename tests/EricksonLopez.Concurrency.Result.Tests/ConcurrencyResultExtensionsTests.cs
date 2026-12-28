@@ -139,43 +139,46 @@ public sealed class ConcurrencyResultExtensionsTests
         result.Error.Description.Should().Be("Conflict rejected by resolution policy.");
     }
 
-    [Theory]
-    [InlineData(1, true)]
-    [InlineData(5, true)]
-    [InlineData(0, false)]
-    [InlineData(-1, false)]
-    public void FromRowsAffected_NonGeneric_ShouldEvaluateCorrectly(int rows, bool expectedSuccess)
+    [Fact]
+    public void FromRowsAffected_NonGeneric_ShouldEnforceExactSingleRowSemantics()
     {
-        ResultInstance result = ConcurrencyResultExtensions.FromRowsAffected(rows, "cust_1", "Customer", ExpectedVersion.Specific(5));
+        ResultInstance oneRow = ConcurrencyResultExtensions.FromRowsAffected(1, "cust_1", "Customer", ExpectedVersion.Specific(5));
+        oneRow.IsSuccess.Should().BeTrue();
 
-        result.IsSuccess.Should().Be(expectedSuccess);
-        if (!expectedSuccess)
-        {
-            result.Error.Type.Should().Be(ErrorType.Conflict);
-            result.Error.Code.Should().Be(ConcurrencyErrors.VersionMismatchCode);
-        }
+        ResultInstance zeroRows = ConcurrencyResultExtensions.FromRowsAffected(0, "cust_1", "Customer", ExpectedVersion.Specific(5));
+        zeroRows.IsSuccess.Should().BeFalse();
+        zeroRows.Error.Type.Should().Be(ErrorType.Conflict);
+        zeroRows.Error.Code.Should().Be(ConcurrencyErrors.VersionMismatchCode);
+
+        Action multiRows = () => ConcurrencyResultExtensions.FromRowsAffected(5, "cust_1", "Customer", ExpectedVersion.Specific(5));
+        multiRows.Should().Throw<InvalidOperationException>()
+            .WithMessage("Optimistic update affected 5 rows for entity 'cust_1' of type 'Customer'. Expected exactly 1 row.");
+
+        Action negativeRows = () => ConcurrencyResultExtensions.FromRowsAffected(-1, "cust_1", "Customer", ExpectedVersion.Specific(5));
+        negativeRows.Should().Throw<InvalidOperationException>()
+            .WithMessage("*affected -1 rows*Ensure SET NOCOUNT OFF is active*");
     }
 
-    [Theory]
-    [InlineData(1, true)]
-    [InlineData(5, true)]
-    [InlineData(0, false)]
-    [InlineData(-1, false)]
-    public void FromRowsAffected_Generic_ShouldEvaluateCorrectly(int rows, bool expectedSuccess)
+    [Fact]
+    public void FromRowsAffected_Generic_ShouldEnforceExactSingleRowSemantics()
     {
         var order = new OrderEntity { Id = "o2", Total = 50 };
-        Result<OrderEntity> genericResult = ConcurrencyResultExtensions.FromRowsAffected(rows, order, "o2", ExpectedVersion.Specific(3));
+        Result<OrderEntity> oneRow = ConcurrencyResultExtensions.FromRowsAffected(1, order, "o2", ExpectedVersion.Specific(3));
+        oneRow.IsSuccess.Should().BeTrue();
+        oneRow.Value.Should().Be(order);
 
-        genericResult.IsSuccess.Should().Be(expectedSuccess);
-        if (expectedSuccess)
-        {
-            genericResult.Value.Should().Be(order);
-        }
-        else
-        {
-            genericResult.Error.Type.Should().Be(ErrorType.Conflict);
-            genericResult.Error.Code.Should().Be(ConcurrencyErrors.VersionMismatchCode);
-        }
+        Result<OrderEntity> zeroRows = ConcurrencyResultExtensions.FromRowsAffected(0, order, "o2", ExpectedVersion.Specific(3));
+        zeroRows.IsSuccess.Should().BeFalse();
+        zeroRows.Error.Type.Should().Be(ErrorType.Conflict);
+        zeroRows.Error.Code.Should().Be(ConcurrencyErrors.VersionMismatchCode);
+
+        Action multiRows = () => ConcurrencyResultExtensions.FromRowsAffected(5, order, "o2", ExpectedVersion.Specific(3));
+        multiRows.Should().Throw<InvalidOperationException>()
+            .WithMessage("Optimistic update affected 5 rows for entity 'o2' of type 'OrderEntity'. Expected exactly 1 row.");
+
+        Action negativeRows = () => ConcurrencyResultExtensions.FromRowsAffected(-1, order, "o2", ExpectedVersion.Specific(3));
+        negativeRows.Should().Throw<InvalidOperationException>()
+            .WithMessage("*affected -1 rows*Ensure SET NOCOUNT OFF is active*");
     }
 
     [Fact]

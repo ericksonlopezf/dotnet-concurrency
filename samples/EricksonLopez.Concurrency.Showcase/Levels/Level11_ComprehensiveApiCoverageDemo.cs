@@ -1,6 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.AspNetCore.Extensions;
@@ -23,26 +24,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace EricksonLopez.Concurrency.Showcase.Levels;
 
-/// <summary>
-/// Provides demonstrations and verification of comprehensive public API coverage across all library modules.
-/// </summary>
-public static class Level11_ComprehensiveApiCoverageDemo
+public sealed class Level11_ComprehensiveApiCoverageDemo : ILevel
 {
-    /// <summary>
-    /// Executes the comprehensive API coverage verification demonstration.
-    /// </summary>
-    /// <remarks>
-    /// Cookbook: Level 11 — Comprehensive Public API Coverage Verification.
-    /// Prerequisites: Level01-10 (all levels).
-    /// Concepts: Exhaustive surface-area verification ensuring every public type, factory method,
-    ///            extension, and enum value in the library is exercised.
-    ///            Also demonstrates the Metadata propagation pipeline:
-    ///            ConcurrencyConflictBuilder.WithMetadata() → Error.Metadata → ProblemDetails.Extensions.
-    /// APIs: All public APIs from all packages (Abstractions, Core, Result, Dapper, AspNetCore,
-    ///        Mediator, Testing, PostgreSql, SqlServer, MySql, MariaDb, Oracle, Sqlite).
-    /// Complexity: Expert (reference coverage).
-    /// </remarks>
-    /// <returns>A task representing the asynchronous operation.</returns>
+    public int LevelNumber => 11;
+
+    public string Title => "Comprehensive Public API Coverage Verification";
+
+    Task ILevel.RunAsync() => RunAsync();
     public static async Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
@@ -153,15 +141,15 @@ public static class Level11_ComprehensiveApiCoverageDemo
         // ToConcurrencyConflict() requires a live MySqlException from the driver.
         // Here we document the detection predicates that ToConcurrencyConflict() delegates to internally.
         Console.WriteLine("\n[12] MySQL and MariaDB Classifier API Surface:");
-        bool mySqlDeadlock  = MySqlConcurrencyErrorClassifier.IsDeadlock(null);
-        bool mySqlTimeout   = MySqlConcurrencyErrorClassifier.IsLockTimeout(null);
-        bool mySqlUnique    = MySqlConcurrencyErrorClassifier.IsUniqueViolation(null);
+        bool mySqlDeadlock = MySqlConcurrencyErrorClassifier.IsDeadlock(null);
+        bool mySqlTimeout = MySqlConcurrencyErrorClassifier.IsLockTimeout(null);
+        bool mySqlUnique = MySqlConcurrencyErrorClassifier.IsUniqueViolation(null);
         bool mySqlTransient = MySqlConcurrencyErrorClassifier.IsTransient(null);
         Console.WriteLine($"    [MySQL]   IsDeadlock={mySqlDeadlock}, IsLockTimeout={mySqlTimeout}, IsUniqueViolation={mySqlUnique}, IsTransient={mySqlTransient} ✓");
 
-        bool mariaDeadlock  = MariaDbConcurrencyErrorClassifier.IsDeadlock(null);
-        bool mariaTimeout   = MariaDbConcurrencyErrorClassifier.IsLockTimeout(null);
-        bool mariaUnique    = MariaDbConcurrencyErrorClassifier.IsUniqueViolation(null);
+        bool mariaDeadlock = MariaDbConcurrencyErrorClassifier.IsDeadlock(null);
+        bool mariaTimeout = MariaDbConcurrencyErrorClassifier.IsLockTimeout(null);
+        bool mariaUnique = MariaDbConcurrencyErrorClassifier.IsUniqueViolation(null);
         bool mariaTransient = MariaDbConcurrencyErrorClassifier.IsTransient(null);
         Console.WriteLine($"    [MariaDB] IsDeadlock={mariaDeadlock}, IsLockTimeout={mariaTimeout}, IsUniqueViolation={mariaUnique}, IsTransient={mariaTransient} ✓");
         Console.WriteLine($"    [Note]    ToConcurrencyConflict(MySqlException,...) maps error codes to typed ConcurrencyConflict records ✓");
@@ -211,9 +199,7 @@ public static class Level11_ComprehensiveApiCoverageDemo
         Console.WriteLine($"    ConcurrencyException.Conflict.Classification: {throwEx.Conflict?.Classification}");
         Console.WriteLine("    [When ThrowOnUnresolvedConflict=true]: controller throws ConcurrencyException automatically. ✓");
 
-        // ---------------------------------------------------------------
         // 16. ConcurrencyConflict.Metadata → Error.Metadata → ProblemDetails.Extensions
-        // ---------------------------------------------------------------
         // Phase 4: End-to-end demonstration of the custom metadata flow.
         // Metadata is propagated through the entire pipeline:
         //   ConcurrencyConflictBuilder.WithMetadata() stores key/value pairs
@@ -241,6 +227,42 @@ public static class Level11_ComprehensiveApiCoverageDemo
         // Step 3: ConcurrencyProblemDetails.From() copies metadata into Extensions
         ConcurrencyProblemDetails richProblem = ConcurrencyProblemDetails.From(richConflict, "/api/v1/accounts/ACC-META-1");
         Console.WriteLine($"    [ProblemDetails.Extensions] correlationId='{richProblem.Extensions["correlationId"]}', source='{richProblem.Extensions["source"]}' ✓");
+
+        // 17. Exhaustive Value-Type Operators, Conversions, Parsers & Audit Records
+        Console.WriteLine("\n[17] Value-Type Operators, Conversions, Parsers & Audit Records:");
+        ConcurrencyVersion vInitial = ConcurrencyVersion.Initial;
+        ConcurrencyVersion vParsed = ConcurrencyVersion.Parse("12");
+        ConcurrencyVersion vParsedSpan = ConcurrencyVersion.Parse("13".AsSpan(), CultureInfo.InvariantCulture);
+        bool vSpanOk = ConcurrencyVersion.TryParse("14".AsSpan(), CultureInfo.InvariantCulture, out ConcurrencyVersion vSpanParsed);
+        bool vStrOk = ConcurrencyVersion.TryParse("15", CultureInfo.InvariantCulture, out ConcurrencyVersion vStrParsed);
+        bool vStrInvOk = ConcurrencyVersion.TryParse("16", out ConcurrencyVersion vStrInvParsed);
+        Span<char> fmtBuf = stackalloc char[16];
+        vInitial.TryFormat(fmtBuf, out int written, default, CultureInfo.InvariantCulture);
+        bool verOps = vInitial < vParsed && vInitial <= vParsed && vSpanParsed > vInitial && vStrParsed >= vStrInvParsed == false;
+
+        ConcurrencyVersion<BankAccount> tvInit = ConcurrencyVersion<BankAccount>.Initial;
+        ConcurrencyVersion<BankAccount> tvParsed = ConcurrencyVersion<BankAccount>.Parse("20");
+        bool tvOk = ConcurrencyVersion<BankAccount>.TryParse("21", out ConcurrencyVersion<BankAccount> tvTryParsed);
+        bool tvOps = tvInit < tvParsed && tvInit <= tvParsed && tvTryParsed > tvInit && tvTryParsed >= tvParsed;
+
+        ExpectedVersion evFromLong = 5L;
+        ExpectedVersion evFromVer = ConcurrencyVersion.From(6);
+        ExpectedVersion evSpecVer = ExpectedVersion.Specific(ConcurrencyVersion.From(7));
+        bool evOps = evFromLong < evFromVer && evFromVer <= evSpecVer && evSpecVer > evFromLong && evSpecVer >= evFromVer;
+
+        ActualVersion avCtor = new(ConcurrencyVersion.From(5), exists: true);
+        ActualVersion avLongCtor = new(6L, exists: true);
+        ActualVersion avImplicit = 7L;
+        bool avOps = avCtor < avLongCtor && avCtor <= avLongCtor && avImplicit > avCtor && avImplicit >= avLongCtor;
+
+        var tok1 = new ConcurrencyToken("a", "Opaque");
+        var tok2 = new ConcurrencyToken("b", "Opaque");
+        bool tokOps = tok1 < tok2 && tok1 <= tok2 && tok2 > tok1 && tok2 >= tok1 && !ConcurrencyToken.None.Equals(tok1);
+
+        var rawCas = new CasResult<BankAccount>(bankAccount, ConcurrencyVersion.From(2), null);
+        var rawRes = new ConflictResolution<BankAccount>(bankAccount, ConflictResolutionStrategy.MergeDomainSpecific, "Direct");
+        ConcurrencyConflict implicitBuilt = new ConcurrencyConflictBuilder().WithEntityId("ACC-IMP").WithEntityType(nameof(BankAccount));
+        Console.WriteLine($"    [Operators/Parsers] verOps={verOps}, vSpanOk={vSpanOk}/{vStrOk}/{vStrInvOk}, formatted={written}, tvOk={tvOk}/{tvOps}, evOps={evOps}, avOps={avOps}, tokOps={tokOps}, rawCasInit={rawCas.IsInitialized}/{rawCas.IsConflict}, rawRes={rawRes.IsResolved}, implicitConflict={implicitBuilt.EntityId} ✓");
 
         Console.ForegroundColor = ConsoleColor.Green;
         Console.WriteLine(" Level 11 API verification completed cleanly.");

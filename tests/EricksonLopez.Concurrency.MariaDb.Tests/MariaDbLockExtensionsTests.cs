@@ -81,5 +81,25 @@ public sealed class MariaDbLockExtensionsTests
         Action act = () => "SELECT * FROM items".WithMariaDbLockWait(-1);
         act.Should().Throw<ArgumentOutOfRangeException>()
             .WithParameterName("timeoutSeconds");
+
+        Action semiOnly1 = () => " ; ; ".WithMariaDbLock(MariaDbLockMode.ForUpdate);
+        semiOnly1.Should().Throw<ArgumentException>().WithMessage("*SQL statement cannot consist solely of semicolons*");
+        Action semiOnly2 = () => " ; ; ".WithMariaDbLockWait(3);
+        semiOnly2.Should().Throw<ArgumentException>().WithMessage("*SQL statement cannot consist solely of semicolons*");
+        "x".WithMariaDbLock(MariaDbLockMode.ForUpdate).Should().Be("x FOR UPDATE;");
+        "x".WithMariaDbLockWait(3).Should().Be("x FOR UPDATE WAIT 3;");
+
+        "SELECT * FROM items WHERE id = @Id -- trailing".WithMariaDbLock(MariaDbLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM items WHERE id = @Id -- trailing\nFOR UPDATE;");
+        "SELECT * FROM items WHERE id = @Id -- trailing".WithMariaDbLockWait(5)
+            .Should().Be("SELECT * FROM items WHERE id = @Id -- trailing\nFOR UPDATE WAIT 5;");
+        "SELECT * FROM items WHERE tag = 'a--b' AND diff = a - 1;".WithMariaDbLock(MariaDbLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM items WHERE tag = 'a--b' AND diff = a - 1 FOR UPDATE;");
+        "SELECT * FROM items WHERE x = 1-".WithMariaDbLock(MariaDbLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM items WHERE x = 1- FOR UPDATE;");
+        "-- header\nSELECT * FROM items WHERE id = @Id".WithMariaDbLock(MariaDbLockMode.ForUpdate)
+            .Should().Be("-- header\nSELECT * FROM items WHERE id = @Id FOR UPDATE;");
+        "SELECT * FROM items\nWHERE id = @Id -- final".WithMariaDbLock(MariaDbLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM items\nWHERE id = @Id -- final\nFOR UPDATE;");
     }
 }

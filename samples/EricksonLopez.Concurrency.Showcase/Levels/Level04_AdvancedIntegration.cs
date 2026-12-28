@@ -13,26 +13,13 @@ using ResultInstance = EricksonLopez.Result.Result;
 
 namespace EricksonLopez.Concurrency.Showcase.Levels;
 
-/// <summary>
-/// Provides demonstrations of advanced database integrations, Dapper extensions, and Result monad mappings.
-/// </summary>
-public static class Level04_AdvancedIntegration
+public sealed class Level04_AdvancedIntegration : ILevel
 {
-    /// <summary>
-    /// Executes the advanced integration demonstration.
-    /// </summary>
-    /// <remarks>
-    /// Cookbook: Level 04 — Advanced Integration.
-    /// Prerequisites: Level01-03, a working IDbConnection (SQLite in-memory used here).
-    /// Concepts: Dapper optimistic update, Result monad mapping, OptimisticUpdateBuilder SQL generation,
-    ///            ConcurrencyErrors factory methods and error code constants.
-    /// APIs: OptimisticUpdateBuilder.BuildVersionedUpdate(), IDbConnection.ExecuteOptimisticAsync(),
-    ///        IDbConnection.ExecuteOptimisticTokenAsync(), CasResult&lt;T&gt;.ToResult(), ConcurrencyConflict?.ToResult(),
-    ///        ConcurrencyResultExtensions.FromRowsAffected(), ConcurrencyErrors.VersionMismatch()/TokenMismatch().
-    /// Complexity: Intermediate.
-    /// Next: Level05_ProcessingAndConcurrency for CAS and race conditions.
-    /// </remarks>
-    /// <returns>A task representing the asynchronous operation.</returns>
+    public int LevelNumber => 4;
+
+    public string Title => "Advanced Integration (Dapper & Result Monad)";
+
+    Task ILevel.RunAsync() => RunAsync();
     public static async Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
@@ -192,9 +179,20 @@ public static class Level04_AdvancedIntegration
         Console.WriteLine($"    - EntityDeletedCode:         '{ConcurrencyErrors.EntityDeletedCode}'");
         Console.WriteLine($"    - SerializationFailureCode:  '{ConcurrencyErrors.SerializationFailureCode}'");
         Console.WriteLine($"    - DeadlockCode:              '{ConcurrencyErrors.DeadlockCode}'");
+        Console.WriteLine($"    - LockUnavailableCode:       '{ConcurrencyErrors.LockUnavailableCode}'");
+        Console.WriteLine($"    - AlreadyExistsCode:         '{ConcurrencyErrors.AlreadyExistsCode}'");
+
+        // 10. Dapper UInt32BigIntTypeHandler (SetValue & Parse)
+        Console.WriteLine("\n[10] Dapper UInt32BigIntTypeHandler (uint <-> BIGINT Binding):");
+        using var uintCommand = connection.CreateCommand();
+        SqliteParameter uintParam = uintCommand.CreateParameter();
+        uintParam.ParameterName = "@ExpectedRowVersion";
+        UInt32BigIntTypeHandler.Instance.SetValue(uintParam, 4294967295u);
+        uint parsedUInt = UInt32BigIntTypeHandler.Instance.Parse(uintParam.Value!);
+        Console.WriteLine($"    - SetValue DbType={uintParam.DbType}, Value={uintParam.Value}, Parse={parsedUInt}");
 
         Error versionError = ConcurrencyErrors.VersionMismatch("ACC-ERR-1", nameof(BankAccount), ExpectedVersion.Specific(3), ActualVersion.From(7));
-        Error tokenError   = ConcurrencyErrors.TokenMismatch("CUST-ERR-1", nameof(BankAccount), ConcurrencyToken.From("tok-a"), ConcurrencyToken.From("tok-b"));
+        Error tokenError = ConcurrencyErrors.TokenMismatch("CUST-ERR-1", nameof(BankAccount), ConcurrencyToken.From("tok-a"), ConcurrencyToken.From("tok-b"));
         Console.WriteLine($"    [VersionMismatch factory] Code='{versionError.Code}', Retryability={versionError.Retryability}");
         Console.WriteLine($"    [TokenMismatch factory]   Code='{tokenError.Code}',   Retryability={tokenError.Retryability}");
     }

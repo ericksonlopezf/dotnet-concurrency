@@ -2,7 +2,7 @@
 
 ## 1. Automated Architectural Governance
 
-To enforce dependency isolation and prevent architectural decay across sprints, automated architecture fitness tests are implemented using `NetArchTest.Rules` and `AwesomeAssertions` in `EricksonLopez.Concurrency.ArchitectureTests`.
+To enforce dependency isolation and prevent architectural decay across sprints, automated architecture fitness tests are implemented using deterministic, zero-dependency BCL `System.Reflection` assertions and `AwesomeAssertions` in `EricksonLopez.Concurrency.ArchitectureTests`.
 
 ```mermaid
 graph TD

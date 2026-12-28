@@ -225,5 +225,29 @@ public sealed class MySqlConcurrencyErrorClassifierTests
         ConcurrencyConflict? conflict = MySqlConcurrencyErrorClassifier.ToConcurrencyConflict(ex, "user_1", "User");
 
         conflict.Should().BeNull();
+
+        MySqlException nowaitEx = CreateMySqlException(3572, "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.");
+        MySqlConcurrencyErrorClassifier.IsLockTimeout(nowaitEx).Should().BeTrue();
+        MySqlConcurrencyErrorClassifier.IsTransient(nowaitEx).Should().BeTrue();
+
+        var agg = new AggregateException(new InvalidOperationException("other"), nowaitEx);
+        ConcurrencyConflict? wrapped = MySqlConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)agg, "u1", "User");
+        wrapped.Should().NotBeNull();
+        wrapped!.ConflictType.Should().Be(ConcurrencyConflictType.LockUnavailable);
+
+        MySqlConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)new InvalidOperationException("none"), "u1", "User").Should().BeNull();
+        Action nullWrapped = () => MySqlConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)null!, "u1", "User");
+        nullWrapped.Should().Throw<ArgumentNullException>();
+
+        foreach (int code in new[] { 1213, 1205, 3572, 1062 })
+        {
+            var aggCode = new AggregateException(new InvalidOperationException("first"), CreateMySqlException(code, "err"));
+            MySqlConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)aggCode, "u1", "User").Should().NotBeNull();
+        }
+
+        MySqlConcurrencyErrorClassifier.IsTransient(new AggregateException(new InvalidOperationException("first"), new TimeoutException())).Should().BeTrue();
+        var aggSyntax = new AggregateException(new InvalidOperationException("first"), CreateMySqlException(1064, "syntax"));
+        MySqlConcurrencyErrorClassifier.IsTransient(aggSyntax).Should().BeFalse();
+        MySqlConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)aggSyntax, "u1", "User").Should().BeNull();
     }
 }

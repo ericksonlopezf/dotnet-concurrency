@@ -49,5 +49,20 @@ public sealed class MySqlLockExtensionsTests
         act.Should().Throw<ArgumentOutOfRangeException>()
             .WithParameterName("lockMode")
             .WithMessage("*Unsupported MySQL lock mode.*");
+
+        Action semiOnly = () => " ; ; ".WithMySqlLock(MySqlLockMode.ForUpdate);
+        semiOnly.Should().Throw<ArgumentException>().WithMessage("*SQL statement cannot consist solely of semicolons*");
+        "x".WithMySqlLock(MySqlLockMode.ForUpdate).Should().Be("x FOR UPDATE;");
+
+        "SELECT * FROM orders WHERE id = @Id -- trailing".WithMySqlLock(MySqlLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM orders WHERE id = @Id -- trailing\nFOR UPDATE;");
+        "SELECT * FROM orders WHERE tag = 'a--b' AND diff = a - 1;".WithMySqlLock(MySqlLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM orders WHERE tag = 'a--b' AND diff = a - 1 FOR UPDATE;");
+        "SELECT * FROM orders WHERE x = 1-".WithMySqlLock(MySqlLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM orders WHERE x = 1- FOR UPDATE;");
+        "-- header\nSELECT * FROM orders WHERE id = @Id".WithMySqlLock(MySqlLockMode.ForUpdate)
+            .Should().Be("-- header\nSELECT * FROM orders WHERE id = @Id FOR UPDATE;");
+        "SELECT * FROM orders\nWHERE id = @Id -- final".WithMySqlLock(MySqlLockMode.ForUpdate)
+            .Should().Be("SELECT * FROM orders\nWHERE id = @Id -- final\nFOR UPDATE;");
     }
 }

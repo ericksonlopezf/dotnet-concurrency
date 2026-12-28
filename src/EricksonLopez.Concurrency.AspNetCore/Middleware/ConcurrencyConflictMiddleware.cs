@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Text.Json;
 using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.AspNetCore.Extensions;
@@ -17,10 +18,10 @@ public sealed partial class ConcurrencyConflictMiddleware
     private readonly RequestDelegate _next;
     private readonly ILogger<ConcurrencyConflictMiddleware>? _logger;
 
-    private static readonly Action<ILogger, string, Exception?> LogConflictDetectedCallback =
+    private static readonly Action<ILogger, string, Exception?> s_logConflictDetectedCallback =
         LoggerMessage.Define<string>(LogLevel.Information, new EventId(1, nameof(ConcurrencyConflictMiddleware)), "Optimistic concurrency conflict intercepted: {Message}");
 
-    private static readonly Action<ILogger, Exception?> LogResponseAlreadyStartedCallback =
+    private static readonly Action<ILogger, Exception?> s_logResponseAlreadyStartedCallback =
         LoggerMessage.Define(LogLevel.Warning, new EventId(2, nameof(ConcurrencyConflictMiddleware)), "ConcurrencyException was thrown but HTTP response has already started.");
 
     /// <summary>
@@ -28,7 +29,7 @@ public sealed partial class ConcurrencyConflictMiddleware
     /// </summary>
     /// <param name="next">The next middleware in the execution pipeline.</param>
     /// <param name="logger">An optional logger instance.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="next"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="next"/> is <see langword="null"/>.</exception>
     public ConcurrencyConflictMiddleware(RequestDelegate next, ILogger<ConcurrencyConflictMiddleware>? logger = null)
     {
         _next = next ?? throw new ArgumentNullException(nameof(next));
@@ -40,7 +41,7 @@ public sealed partial class ConcurrencyConflictMiddleware
     /// </summary>
     /// <param name="context">The current HTTP context.</param>
     /// <returns>A task representing the asynchronous middleware execution.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
     public async Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -55,7 +56,7 @@ public sealed partial class ConcurrencyConflictMiddleware
             {
                 if (_logger is not null)
                 {
-                    LogResponseAlreadyStartedCallback(_logger, ex);
+                    s_logResponseAlreadyStartedCallback(_logger, ex);
                 }
                 throw;
             }
@@ -68,7 +69,7 @@ public sealed partial class ConcurrencyConflictMiddleware
     {
         if (_logger is not null)
         {
-            LogConflictDetectedCallback(_logger, exception.Message, exception);
+            s_logConflictDetectedCallback(_logger, exception.Message, exception);
         }
 
         context.Response.Clear();
@@ -91,6 +92,12 @@ public sealed partial class ConcurrencyConflictMiddleware
         }
 
         ConcurrencyProblemDetails problemDetails = ConcurrencyProblemDetails.From(conflict, context.Request.Path);
-        await Results.Problem(problemDetails).ExecuteAsync(context).ConfigureAwait(false);
+        context.Response.StatusCode = StatusCodes.Status409Conflict;
+        context.Response.ContentType = "application/problem+json";
+        await JsonSerializer.SerializeAsync(
+            context.Response.Body,
+            problemDetails,
+            ConcurrencyProblemDetailsJsonContext.Default.ConcurrencyProblemDetails,
+            context.RequestAborted).ConfigureAwait(false);
     }
 }

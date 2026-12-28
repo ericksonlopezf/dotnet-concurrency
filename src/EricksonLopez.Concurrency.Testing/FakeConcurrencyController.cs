@@ -18,7 +18,7 @@ public sealed class FakeConcurrencyController : IConcurrencyController
     private readonly List<VerifyVersionInvocation> _verifyVersionCalls = [];
     private readonly List<VerifyTokenInvocation> _verifyTokenCalls = [];
     private readonly List<ExecuteCasInvocation> _executeCasCalls = [];
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
 
     private Func<object, ExpectedVersion, string, ConcurrencyConflict?>? _verifyVersionHandler;
     private Func<object, IConcurrencyToken, string, ConcurrencyConflict?>? _verifyTokenHandler;
@@ -113,7 +113,7 @@ public sealed class FakeConcurrencyController : IConcurrencyController
     /// </summary>
     /// <param name="conflict">The conflict descriptor to return.</param>
     /// <returns>This <see cref="FakeConcurrencyController"/> instance for fluent chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="conflict"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="conflict"/> is <see langword="null"/>.</exception>
     public FakeConcurrencyController WithConflict(ConcurrencyConflict conflict)
     {
         ArgumentNullException.ThrowIfNull(conflict);
@@ -127,12 +127,12 @@ public sealed class FakeConcurrencyController : IConcurrencyController
     }
 
     /// <summary>
-    /// Configures the fake controller to always return a synthesized conflict on all subsequent operations.
+    /// Configures the fake controller to return a synthesized conflict on all subsequent operations until cleared.
     /// </summary>
-    /// <param name="type">The conflict category.</param>
-    /// <param name="entityId">The optional entity identifier.</param>
-    /// <param name="entityType">The optional entity type name.</param>
-    /// <param name="classification">The conflict classification.</param>
+    /// <param name="type">Conflict category synthesized for the simulated failure.</param>
+    /// <param name="entityId">Optional entity identifier; defaults to <c>"test-entity-id"</c> when <see langword="null"/>.</param>
+    /// <param name="entityType">Optional entity type name; defaults to <c>"TestEntity"</c> when <see langword="null"/>.</param>
+    /// <param name="classification">Retryability classification; defaults to <see cref="ConcurrencyConflictClassification.Transient"/>.</param>
     /// <returns>This <see cref="FakeConcurrencyController"/> instance for fluent chaining.</returns>
     public FakeConcurrencyController WithConflict(
         ConcurrencyConflictType type,
@@ -152,11 +152,11 @@ public sealed class FakeConcurrencyController : IConcurrencyController
     }
 
     /// <summary>
-    /// Configures the fake controller to return the specified conflict on the next operation only.
+    /// Enqueues a single explicit <see cref="ConcurrencyConflict"/> returned once on the next write operation.
     /// </summary>
-    /// <param name="conflict">The conflict descriptor to return.</param>
+    /// <param name="conflict">Non-null conflict descriptor enqueued for single-use playback.</param>
     /// <returns>This <see cref="FakeConcurrencyController"/> instance for fluent chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="conflict"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="conflict"/> is <see langword="null"/>.</exception>
     public FakeConcurrencyController WithConflictOnNextWrite(ConcurrencyConflict conflict)
     {
         ArgumentNullException.ThrowIfNull(conflict);
@@ -165,12 +165,12 @@ public sealed class FakeConcurrencyController : IConcurrencyController
     }
 
     /// <summary>
-    /// Configures the fake controller to return a synthesized conflict on the next operation only.
+    /// Enqueues a single synthesized conflict returned once on the next write operation.
     /// </summary>
-    /// <param name="type">The conflict category.</param>
-    /// <param name="entityId">The optional entity identifier.</param>
-    /// <param name="entityType">The optional entity type name.</param>
-    /// <param name="classification">The conflict classification.</param>
+    /// <param name="type">Conflict category synthesized for the single-use failure.</param>
+    /// <param name="entityId">Optional entity identifier; defaults to <c>"test-entity-id"</c> when <see langword="null"/>.</param>
+    /// <param name="entityType">Optional entity type name; defaults to <c>"TestEntity"</c> when <see langword="null"/>.</param>
+    /// <param name="classification">Retryability classification; defaults to <see cref="ConcurrencyConflictClassification.Transient"/>.</param>
     /// <returns>This <see cref="FakeConcurrencyController"/> instance for fluent chaining.</returns>
     public FakeConcurrencyController WithConflictOnNextWrite(
         ConcurrencyConflictType type,
@@ -220,7 +220,7 @@ public sealed class FakeConcurrencyController : IConcurrencyController
     }
 
     /// <summary>
-    /// Clears all recorded invocations and reset configured behaviors to default.
+    /// Clears all recorded invocations and resets configured behaviors to default.
     /// </summary>
     public void Reset()
     {
@@ -233,14 +233,15 @@ public sealed class FakeConcurrencyController : IConcurrencyController
             _fixedSuccessVersion = null;
             _verifyVersionHandler = null;
             _verifyTokenHandler = null;
-        }
 
-        while (_conflictQueue.TryDequeue(out _)) { }
-        while (_successVersionQueue.TryDequeue(out _)) { }
+            while (_conflictQueue.TryDequeue(out _)) { }
+            while (_successVersionQueue.TryDequeue(out _)) { }
+        }
     }
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentNullException"><paramref name="entity"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="entity"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="entityId"/> is <see langword="null"/>, empty, or consists exclusively of white-space characters.</exception>
     public ConcurrencyConflict? VerifyVersion<TEntity>(
         TEntity entity,
         ExpectedVersion expected,
@@ -248,15 +249,18 @@ public sealed class FakeConcurrencyController : IConcurrencyController
         where TEntity : class, IVersionedEntity
     {
         ArgumentNullException.ThrowIfNull(entity);
+        ArgumentException.ThrowIfNullOrWhiteSpace(entityId);
 
+        Func<object, ExpectedVersion, string, ConcurrencyConflict?>? handler;
         lock (_lock)
         {
             _verifyVersionCalls.Add(new VerifyVersionInvocation(entity, expected, entityId, DateTimeOffset.UtcNow));
+            handler = _verifyVersionHandler;
+        }
 
-            if (_verifyVersionHandler is not null)
-            {
-                return _verifyVersionHandler(entity, expected, entityId);
-            }
+        if (handler is not null)
+        {
+            return handler(entity, expected, entityId);
         }
 
         if (_conflictQueue.TryDequeue(out ConcurrencyConflict? queuedConflict))
@@ -271,7 +275,8 @@ public sealed class FakeConcurrencyController : IConcurrencyController
     }
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="expected"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="expected"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="entityId"/> is <see langword="null"/>, empty, or consists exclusively of white-space characters.</exception>
     public ConcurrencyConflict? VerifyToken<TEntity>(
         TEntity entity,
         IConcurrencyToken expected,
@@ -280,15 +285,18 @@ public sealed class FakeConcurrencyController : IConcurrencyController
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(expected);
+        ArgumentException.ThrowIfNullOrWhiteSpace(entityId);
 
+        Func<object, IConcurrencyToken, string, ConcurrencyConflict?>? handler;
         lock (_lock)
         {
             _verifyTokenCalls.Add(new VerifyTokenInvocation(entity, expected, entityId, DateTimeOffset.UtcNow));
+            handler = _verifyTokenHandler;
+        }
 
-            if (_verifyTokenHandler is not null)
-            {
-                return _verifyTokenHandler(entity, expected, entityId);
-            }
+        if (handler is not null)
+        {
+            return handler(entity, expected, entityId);
         }
 
         if (_conflictQueue.TryDequeue(out ConcurrencyConflict? queuedConflict))
@@ -303,8 +311,10 @@ public sealed class FakeConcurrencyController : IConcurrencyController
     }
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="mutate"/> is <see langword="null"/></exception>
-    /// <exception cref="OperationCanceledException">The cancellation token was canceled</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="mutate"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="entityId"/> is <see langword="null"/>, empty, or consists exclusively of white-space characters.</exception>
+    /// <exception cref="InvalidOperationException">The <paramref name="mutate"/> delegate returned a <see langword="null"/> entity reference.</exception>
+    /// <exception cref="OperationCanceledException">The cancellation token was canceled.</exception>
     public async ValueTask<CasResult<TEntity>> ExecuteCasAsync<TEntity>(
         TEntity entity,
         ExpectedVersion expected,
@@ -314,6 +324,7 @@ public sealed class FakeConcurrencyController : IConcurrencyController
         where TEntity : class, IVersionedEntity
     {
         ArgumentNullException.ThrowIfNull(entity);
+        ArgumentException.ThrowIfNullOrWhiteSpace(entityId);
         ArgumentNullException.ThrowIfNull(mutate);
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -337,30 +348,31 @@ public sealed class FakeConcurrencyController : IConcurrencyController
         }
 
         TEntity mutated = await mutate(entity, cancellationToken).ConfigureAwait(false);
+        if (mutated is null)
+        {
+            throw new InvalidOperationException("The CAS mutation delegate returned a null entity instance.");
+        }
 
         ConcurrencyVersion nextVersion;
-        if (_successVersionQueue.TryDequeue(out long? queuedVersion) && queuedVersion.HasValue)
+        lock (_lock)
         {
-            nextVersion = new ConcurrencyVersion(queuedVersion.Value);
-        }
-        else
-        {
-            lock (_lock)
+            if (_successVersionQueue.TryDequeue(out long? queuedVersion) && queuedVersion.HasValue)
             {
-                if (_fixedSuccessVersion.HasValue)
-                {
-                    nextVersion = new ConcurrencyVersion(_fixedSuccessVersion.Value);
-                }
-                else
-                {
-                    nextVersion = new ConcurrencyVersion(entity.Version).Next();
-                }
+                nextVersion = new ConcurrencyVersion(queuedVersion.Value);
             }
-        }
+            else if (_fixedSuccessVersion.HasValue)
+            {
+                nextVersion = new ConcurrencyVersion(_fixedSuccessVersion.Value);
+            }
+            else
+            {
+                nextVersion = new ConcurrencyVersion(entity.Version).Next();
+            }
 
-        if (mutated is IMutableVersionedEntity mutable)
-        {
-            mutable.Version = nextVersion.Value;
+            if (mutated is IMutableVersionedEntity mutable)
+            {
+                mutable.Version = nextVersion.Value;
+            }
         }
 
         return CasResult.Succeeded(mutated, nextVersion);

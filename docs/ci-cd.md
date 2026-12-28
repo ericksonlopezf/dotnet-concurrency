@@ -21,16 +21,16 @@ flowchart TD
     PublishDispatch --> Publish
 
     subgraph PublishPipeline ["publish.yml Pipeline"]
-        MutationCheck["mutation-gate-check (verify-mutation-gate.js)"] -->|If needed| StrykerGate["stryker-gate (mutation-testing.yml)"]
-        MutationCheck -->|If valid / cached| PublishJob["publish (Pack, Sign, Attest, Push)"]
-        StrykerGate -->|Success >= 95%| PublishJob
+        MutationCheck["mutation-gate-check (verify-mutation-gate.js)"] -->|"If needed"| StrykerGate["stryker-gate (mutation-testing.yml)"]
+        MutationCheck -->|"If valid / cached"| PublishJob["publish (Pack, Sign, Attest, Push)"]
+        StrykerGate -->|"Success >= 95%"| PublishJob
         PublishJob --> Attest["Sigstore Attestation"]
         PublishJob --> OIDC["NuGet OIDC Login"]
         PublishJob --> PushNuGet["Push to NuGet.org"]
     end
 
     PR["PR to main or develop (src/ or benchmarks/ changed)"] --> BenchmarkGate["benchmark-regression-gate.yml"]
-    Schedule_Sun_3am["Cron: Sunday 03:00 UTC / Manual"] --> MutationGate["mutation-testing.yml (Scheduled / Manual)"]
+    Schedule_Mon_4am["Cron: Monday 04:00 UTC / Push / PR / Manual"] --> MutationGate["mutation-testing.yml (Deferred Gate)"]
     Schedule_Sun_2am["Cron: Sunday 02:00 UTC"] --> WeeklyBenchmarks["weekly-benchmarks.yml"]
 ```
 
@@ -73,7 +73,7 @@ flowchart TD
 8. `dotnet test` — with Coverlet Code Coverage emitting OpenCover and Cobertura formats to `./test-results/`
 9. End Sonar analysis (if `SONAR_TOKEN` is present)
 10. Upload test results artifact (`test-results`, always)
-11. Upload coverage to Codecov using `codecov/codecov-action@v7.0.0` with `CODECOV_TOKEN`
+11. Upload coverage to Codecov using `codecov/codecov-action@v7.1.1` with `CODECOV_TOKEN`
 
 **Artifacts produced**: `test-results` (test `.trx`, coverage reports)
 
@@ -120,36 +120,39 @@ flowchart TD
 6. `dotnet test EricksonLopez.Concurrency.slnx --no-build --configuration Release --verbosity normal --filter "FullyQualifiedName!~IntegrationTests"`
 7. `dotnet pack EricksonLopez.Concurrency.slnx --no-build --configuration Release -o artifacts/`
 
-**Validated invariants** (8 compliance checks in `verify-compliance.ps1`):
+**Validated invariants** (11 compliance checks in `verify-compliance.ps1`):
 1. All files in `docs/` use `kebab-case.md` naming
 2. Zero `[Obsolete]` attribute usages in `src/`
-3. Canonical MIT copyright header present in all `.cs` files
-4. One top-level type per file in `src/`
-5. `Directory.Build.props` references `ericksonlopezf/dotnet-concurrency`
-6. `SECURITY.md` references canonical email `ericksonlopezf@gmail.com`
-7. Zero prohibited compiler warning suppressions (`CS1591`, `CS0618`, `CS0619`)
-8. NuGet package icon metadata & asset presence in `Directory.Build.props`
+3. Canonical MIT copyright header (`Erickson Lopez` ASCII) and UTF-8 integrity across files
+4. Exact `Count == 1` top-level type per file in `src/`
+5. `<ImplicitUsings>disable</ImplicitUsings>`, `LangVersion=14.0`, `AnalysisLevel=10.0-recommended`, and `global.json` (`10.0.100`)
+6. Zero prohibited compiler warning suppressions (`<NoWarn>`, `#pragma`, `[SuppressMessage]`) in `src/`
+7. `PackageProjectUrl`, `icon.png`, GitHub identity (`ericksonlopezf`), and `SECURITY.md` email (`ericksonlopezf@gmail.com`)
+8. Zero Spanish text in `.NET` code and normative documentation
+9. Case-sensitive Markdown relative link integrity
+10. Stryker configs (`break >= 95%`) and 4-point registration
+11. SourceLink, README parity, test symmetry, CHANGELOG/Release Please, SHA-40 pinned workflows, and PowerShell syntax
 
 ---
 
 ### `mutation-testing.yml` — Stryker Mutation Testing (Deferred Quality Gate)
 
 **File**: `.github/workflows/mutation-testing.yml`  
-**Trigger**: `schedule` (every Sunday at 03:00 UTC); `workflow_dispatch` (with tier profile choice); `workflow_call` (invoked conditionally by `publish.yml` as pre-release quality gate).  
+**Trigger**: `push` to `main` (path-filtered); `pull_request` to `main` (path-filtered); `schedule` (every Monday at 04:00 UTC); `workflow_dispatch` (with mutation level choice); `workflow_call` (invoked conditionally by `publish.yml` as pre-release quality gate).  
 **Concurrency**: `mutation-testing-${{ github.workflow }}-${{ github.ref }}` (`cancel-in-progress: true`).  
 **Runner**: `ubuntu-latest`, timeout 120 min per matrix job.
 
 **Jobs**:
-1. `setup` — Resolves dynamic package matrix based on tier profile (`Basic`, `Standard`, `Advanced`).
-2. `mutate` — Executes `dotnet-stryker` in parallel across packages using dedicated per-package configuration files (`stryker-<package>-config.json`), runs `scripts/record-stryker-result.js` to enforce break threshold ($\ge 95\%$), and uploads report artifacts.
-3. `finalize-gate` — Consolidates package summaries via `scripts/consolidate-stryker-gate.js`, publishes a unified Step Summary, uploads `stryker-mutation-manifest-{sha}` artifact, and registers a GitHub Commit Status attestation (`quality-gate/stryker-mutation`).
+1. `detect-changes` — Resolves affected package matrix across the 13 `stryker-*-config.json` profiles (`scripts/detect-affected-projects.ps1`).
+2. `mutation-test` — Executes `dotnet-stryker` in parallel across affected packages using dedicated per-package configuration files (`stryker-<package>-config.json`), runs `scripts/record-stryker-result.js` to enforce break threshold ($\ge 95\%$), and uploads report artifacts.
+3. `mutation-gate-summary` — Consolidates package summaries, publishes a unified Step Summary, and registers a GitHub Commit Status attestation (`mutation-testing/stryker`).
 
-**Tier Profiles**:
-| Level | Included Packages | Target |
-|---|---|---|
-| `Basic` | `core`, `abstractions`, `result` | Fast foundational primitives validation (~10-15m) |
-| `Standard` | `core`, `abstractions`, `result`, `mediator`, `dapper`, `testing`, `postgresql`, `sqlserver`, `sqlite` | Standard engine & popular DB adapters (~30-45m) |
-| `Advanced` | All 13 ecosystem packages | Comprehensive ecosystem validation |
+**Mutation Levels**:
+| Level | Description |
+|---|---|
+| `Basic` | Fast mutation operators on affected packages |
+| `Standard` | Default balanced mutation suite on affected packages |
+| `Advanced` | Exhaustive mutation operators on affected packages |
 
 **Mutation Thresholds** (per `stryker-*-config.json`):
 | Threshold | Value | Meaning |
@@ -168,16 +171,16 @@ flowchart TD
 
 **Steps**:
 1. Checkout (full depth)
-2. Setup .NET SDKs: `8.0.x`, `9.0.x`, `10.0.x`
+2. Setup .NET SDK: `10.0.x`
 3. Restore Strong Name key
 4. `dotnet restore` and `dotnet build`
-5. Run benchmarks on PR HEAD (short job, `--filter "*"`, `--runtimes net8.0 net10.0`, JSON exporter → `./benchmarks/pr-results/`)
+5. Run benchmarks on PR HEAD (short job, `--filter "*"`, `--runtimes net10.0`, JSON exporter → `./benchmarks/pr-results/`)
 6. Check for baseline JSON files in `benchmarks/results/`
-7. If baseline exists: Python comparison script computes per-benchmark delta; regression detected if `delta_pct > threshold`
+7. If baseline exists: `scripts/verify-benchmark-gate.ps1` compares PR results against `benchmarks/results/baseline.json` and fails if mean latency regression exceeds threshold or zero-alloc paths allocate heap bytes
 8. Post summary to GitHub Step Summary
 9. Upload PR benchmark artifacts (retention: 30 days)
 
-**Regression Threshold**: Default 10% (configurable via `workflow_dispatch` input).  
+**Regression Threshold**: Default 5% (configurable via `workflow_dispatch` input).  
 **Baseline Location**: `benchmarks/results/` (committed to repository by `weekly-benchmarks.yml`).
 
 ---
@@ -191,10 +194,10 @@ flowchart TD
 
 **Steps**:
 1. Checkout (full depth, ref: current branch)
-2. Setup .NET SDKs: `8.0.x`, `9.0.x`, `10.0.x`
+2. Setup .NET SDK: `10.0.x`
 3. Restore Strong Name key
 4. Build (Release)
-5. Run full benchmarks (`--runtimes net8.0 net9.0 net10.0`, JSON + Markdown exporters → `./benchmarks/results/`)
+5. Run full benchmarks (`--runtimes net10.0`, JSON + Markdown exporters → `./benchmarks/results/`)
 6. Upload results artifact (retention: 90 days)
 7. Commit results back to `main` with `[skip ci]` tag if results changed
 
@@ -232,7 +235,7 @@ flowchart TD
 **Runner**: `ubuntu-latest`
 
 **Steps**:
-1. Executes `googleapis/release-please-action@v5.0.0` with `.release-please-config.json` and `.release-please-manifest.json`.
+1. Executes `googleapis/release-please-action@v4.4.1` with `.release-please-config.json` and `.release-please-manifest.json`.
 2. If release is created (`releases_created == 'true'`), automatically dispatches `publish.yml` via GitHub REST API with the newly created version.
 
 ---

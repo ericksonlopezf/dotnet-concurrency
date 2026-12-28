@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -15,7 +16,6 @@ using EricksonLopez.Concurrency.PostgreSql;
 using EricksonLopez.Concurrency.Result;
 using EricksonLopez.Concurrency.SqlServer;
 using EricksonLopez.Concurrency.Sqlite;
-using NetArchTest.Rules;
 using Xunit;
 
 namespace EricksonLopez.Concurrency.ArchitectureTests;
@@ -56,78 +56,77 @@ public sealed class ConcurrencyArchitectureTests
     [Fact]
     public void Abstractions_ShouldNotDependOn_CoreOrAdapters()
     {
-        TestResult result = Types.InAssembly(AbstractionsAssembly)
-            .ShouldNot()
-            .HaveDependencyOnAny(
-                "EricksonLopez.Concurrency.Controllers",
-                "EricksonLopez.Concurrency.Diagnostics",
-                "EricksonLopez.Concurrency.Resolvers",
-                "EricksonLopez.Concurrency.Dapper",
-                "EricksonLopez.Concurrency.PostgreSql",
-                "EricksonLopez.Concurrency.SqlServer",
-                "EricksonLopez.Concurrency.MySql",
-                "EricksonLopez.Concurrency.MariaDb",
-                "EricksonLopez.Concurrency.Oracle",
-                "EricksonLopez.Concurrency.Sqlite",
-                "EricksonLopez.Concurrency.Result",
-                "EricksonLopez.Concurrency.Mediator",
-                "Dapper",
-                "Npgsql",
-                "Microsoft.Data.SqlClient",
-                "MySqlConnector",
-                "Oracle.ManagedDataAccess.Client",
-                "Microsoft.Data.Sqlite")
-            .GetResult();
+        string[] referenced = AbstractionsAssembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty).ToArray();
+        referenced.Should().NotContain("EricksonLopez.Concurrency");
 
-        result.IsSuccessful.Should().BeTrue();
+        AssertHasNoForbiddenDependencies(
+            AbstractionsAssembly,
+            "EricksonLopez.Concurrency.Controllers",
+            "EricksonLopez.Concurrency.DependencyInjection",
+            "EricksonLopez.Concurrency.Diagnostics",
+            "EricksonLopez.Concurrency.Resolvers",
+            "EricksonLopez.Concurrency.Dapper",
+            "EricksonLopez.Concurrency.AspNetCore",
+            "EricksonLopez.Concurrency.Testing",
+            "EricksonLopez.Concurrency.PostgreSql",
+            "EricksonLopez.Concurrency.SqlServer",
+            "EricksonLopez.Concurrency.MySql",
+            "EricksonLopez.Concurrency.MariaDb",
+            "EricksonLopez.Concurrency.Oracle",
+            "EricksonLopez.Concurrency.Sqlite",
+            "EricksonLopez.Concurrency.Result",
+            "EricksonLopez.Concurrency.Mediator",
+            "Dapper",
+            "Npgsql",
+            "Microsoft.Data.SqlClient",
+            "MySqlConnector",
+            "Oracle.ManagedDataAccess",
+            "Oracle.ManagedDataAccess.Client",
+            "Microsoft.Data.Sqlite");
     }
 
     [Fact]
     public void Core_ShouldNotDependOn_DapperOrDialectsOrMediator()
     {
-        TestResult result = Types.InAssembly(CoreAssembly)
-            .ShouldNot()
-            .HaveDependencyOnAny(
-                "EricksonLopez.Concurrency.Dapper",
-                "EricksonLopez.Concurrency.PostgreSql",
-                "EricksonLopez.Concurrency.SqlServer",
-                "EricksonLopez.Concurrency.MySql",
-                "EricksonLopez.Concurrency.MariaDb",
-                "EricksonLopez.Concurrency.Oracle",
-                "EricksonLopez.Concurrency.Sqlite",
-                "EricksonLopez.Concurrency.Result",
-                "EricksonLopez.Concurrency.Mediator",
-                "Dapper",
-                "Npgsql",
-                "Microsoft.Data.SqlClient",
-                "MySqlConnector",
-                "Oracle.ManagedDataAccess.Client",
-                "Microsoft.Data.Sqlite")
-            .GetResult();
-
-        result.IsSuccessful.Should().BeTrue();
+        AssertHasNoForbiddenDependencies(
+            CoreAssembly,
+            "EricksonLopez.Concurrency.Dapper",
+            "EricksonLopez.Concurrency.AspNetCore",
+            "EricksonLopez.Concurrency.Testing",
+            "EricksonLopez.Concurrency.PostgreSql",
+            "EricksonLopez.Concurrency.SqlServer",
+            "EricksonLopez.Concurrency.MySql",
+            "EricksonLopez.Concurrency.MariaDb",
+            "EricksonLopez.Concurrency.Oracle",
+            "EricksonLopez.Concurrency.Sqlite",
+            "EricksonLopez.Concurrency.Result",
+            "EricksonLopez.Concurrency.Mediator",
+            "Dapper",
+            "Npgsql",
+            "Microsoft.Data.SqlClient",
+            "MySqlConnector",
+            "Oracle.ManagedDataAccess",
+            "Oracle.ManagedDataAccess.Client",
+            "Microsoft.Data.Sqlite");
     }
 
     [Fact]
     public void Dapper_ShouldNotDependOn_SpecificDatabaseDrivers()
     {
-        TestResult result = Types.InAssembly(DapperAssembly)
-            .ShouldNot()
-            .HaveDependencyOnAny(
-                "EricksonLopez.Concurrency.PostgreSql",
-                "EricksonLopez.Concurrency.SqlServer",
-                "EricksonLopez.Concurrency.MySql",
-                "EricksonLopez.Concurrency.MariaDb",
-                "EricksonLopez.Concurrency.Oracle",
-                "EricksonLopez.Concurrency.Sqlite",
-                "Npgsql",
-                "Microsoft.Data.SqlClient",
-                "MySqlConnector",
-                "Oracle.ManagedDataAccess.Client",
-                "Microsoft.Data.Sqlite")
-            .GetResult();
-
-        result.IsSuccessful.Should().BeTrue();
+        AssertHasNoForbiddenDependencies(
+            DapperAssembly,
+            "EricksonLopez.Concurrency.PostgreSql",
+            "EricksonLopez.Concurrency.SqlServer",
+            "EricksonLopez.Concurrency.MySql",
+            "EricksonLopez.Concurrency.MariaDb",
+            "EricksonLopez.Concurrency.Oracle",
+            "EricksonLopez.Concurrency.Sqlite",
+            "Npgsql",
+            "Microsoft.Data.SqlClient",
+            "MySqlConnector",
+            "Oracle.ManagedDataAccess",
+            "Oracle.ManagedDataAccess.Client",
+            "Microsoft.Data.Sqlite");
     }
 
     [Fact]
@@ -145,39 +144,135 @@ public sealed class ConcurrencyArchitectureTests
 
         foreach (Assembly asm in dialectAssemblies)
         {
-            TestResult result = Types.InAssembly(asm)
-                .ShouldNot()
-                .HaveDependencyOnAny(
-                    "EricksonLopez.Concurrency.Dapper",
-                    "Dapper")
-                .GetResult();
-
-            result.IsSuccessful.Should().BeTrue();
+            AssertHasNoForbiddenDependencies(
+                asm,
+                "EricksonLopez.Concurrency.Dapper",
+                "Dapper");
         }
     }
 
     [Fact]
     public void ResultIntegration_ShouldNotDependOn_DapperOrDialects()
     {
-        TestResult result = Types.InAssembly(ResultAssembly)
-            .ShouldNot()
-            .HaveDependencyOnAny(
-                "EricksonLopez.Concurrency.Dapper",
-                "EricksonLopez.Concurrency.PostgreSql",
-                "EricksonLopez.Concurrency.SqlServer",
-                "EricksonLopez.Concurrency.MySql",
-                "EricksonLopez.Concurrency.MariaDb",
-                "EricksonLopez.Concurrency.Oracle",
-                "EricksonLopez.Concurrency.Sqlite",
-                "Dapper",
-                "Npgsql",
-                "Microsoft.Data.SqlClient",
-                "MySqlConnector",
-                "Oracle.ManagedDataAccess.Client",
-                "Microsoft.Data.Sqlite")
-            .GetResult();
+        string[] referenced = ResultAssembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty).ToArray();
+        referenced.Should().NotContain("EricksonLopez.Concurrency");
 
-        result.IsSuccessful.Should().BeTrue();
+        AssertHasNoForbiddenDependencies(
+            ResultAssembly,
+            "EricksonLopez.Concurrency.Controllers",
+            "EricksonLopez.Concurrency.Dapper",
+            "EricksonLopez.Concurrency.AspNetCore",
+            "EricksonLopez.Concurrency.Mediator",
+            "EricksonLopez.Concurrency.Testing",
+            "EricksonLopez.Concurrency.PostgreSql",
+            "EricksonLopez.Concurrency.SqlServer",
+            "EricksonLopez.Concurrency.MySql",
+            "EricksonLopez.Concurrency.MariaDb",
+            "EricksonLopez.Concurrency.Oracle",
+            "EricksonLopez.Concurrency.Sqlite",
+            "Dapper",
+            "Npgsql",
+            "Microsoft.Data.SqlClient",
+            "MySqlConnector",
+            "Oracle.ManagedDataAccess",
+            "Oracle.ManagedDataAccess.Client",
+            "Microsoft.Data.Sqlite");
+    }
+
+    [Fact]
+    public void AspNetCoreIntegration_ShouldOnlyDependOn_AbstractionsAndWeb()
+    {
+        string[] referenced = AspNetCoreAssembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty).ToArray();
+        referenced.Should().NotContain([
+            "EricksonLopez.Concurrency",
+            "EricksonLopez.Concurrency.Dapper",
+            "EricksonLopez.Concurrency.Mediator",
+            "EricksonLopez.Concurrency.Result",
+            "EricksonLopez.Concurrency.Testing",
+            "EricksonLopez.Concurrency.PostgreSql",
+            "EricksonLopez.Concurrency.SqlServer",
+            "EricksonLopez.Concurrency.MySql",
+            "EricksonLopez.Concurrency.MariaDb",
+            "EricksonLopez.Concurrency.Oracle",
+            "EricksonLopez.Concurrency.Sqlite",
+            "Dapper"
+        ]);
+    }
+
+    [Fact]
+    public void TestingPackage_ShouldOnlyDependOn_Abstractions()
+    {
+        string[] referenced = TestingAssembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty).ToArray();
+        referenced.Should().NotContain([
+            "EricksonLopez.Concurrency",
+            "EricksonLopez.Concurrency.Dapper",
+            "EricksonLopez.Concurrency.AspNetCore",
+            "EricksonLopez.Concurrency.Mediator",
+            "EricksonLopez.Concurrency.Result",
+            "EricksonLopez.Concurrency.PostgreSql",
+            "EricksonLopez.Concurrency.SqlServer",
+            "EricksonLopez.Concurrency.MySql",
+            "EricksonLopez.Concurrency.MariaDb",
+            "EricksonLopez.Concurrency.Oracle",
+            "EricksonLopez.Concurrency.Sqlite",
+            "Dapper"
+        ]);
+    }
+
+    [Fact]
+    public void MediatorIntegration_ShouldNotDependOn_DapperOrAspNetCoreOrDialectsOrResult()
+    {
+        string[] referenced = MediatorAssembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty).ToArray();
+        referenced.Should().NotContain([
+            "EricksonLopez.Concurrency.Dapper",
+            "EricksonLopez.Concurrency.AspNetCore",
+            "EricksonLopez.Concurrency.Result",
+            "EricksonLopez.Concurrency.Testing",
+            "EricksonLopez.Concurrency.PostgreSql",
+            "EricksonLopez.Concurrency.SqlServer",
+            "EricksonLopez.Concurrency.MySql",
+            "EricksonLopez.Concurrency.MariaDb",
+            "EricksonLopez.Concurrency.Oracle",
+            "EricksonLopez.Concurrency.Sqlite",
+            "Dapper"
+        ]);
+    }
+
+    [Fact]
+    public void DialectAdapters_ShouldNotReference_CoreOrDapperOrSiblingDialects()
+    {
+        Assembly[] dialectAssemblies =
+        [
+            PostgreSqlAssembly,
+            SqlServerAssembly,
+            MySqlAssembly,
+            MariaDbAssembly,
+            OracleAssembly,
+            SqliteAssembly
+        ];
+
+        string[] dialectNames = dialectAssemblies.Select(a => a.GetName().Name!).ToArray();
+
+        foreach (Assembly asm in dialectAssemblies)
+        {
+            string selfName = asm.GetName().Name!;
+            string[] referenced = asm.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty).ToArray();
+
+            referenced.Should().NotContain([
+                "EricksonLopez.Concurrency",
+                "EricksonLopez.Concurrency.Dapper",
+                "EricksonLopez.Concurrency.AspNetCore",
+                "EricksonLopez.Concurrency.Mediator",
+                "EricksonLopez.Concurrency.Result",
+                "EricksonLopez.Concurrency.Testing",
+                "Dapper"
+            ]);
+
+            foreach (string sibling in dialectNames.Where(n => n != selfName))
+            {
+                referenced.Should().NotContain(sibling);
+            }
+        }
     }
 
     [Fact]
@@ -232,6 +327,7 @@ public sealed class ConcurrencyArchitectureTests
             "CONTRIBUTING.md",
             "SECURITY.md",
             "SUPPORT.md",
+            "AUDIT.md",
             "LICENSE",
             "PULL_REQUEST_TEMPLATE.md"
         ];
@@ -244,7 +340,6 @@ public sealed class ConcurrencyArchitectureTests
                        !normalized.Contains("/bin/") &&
                        !normalized.Contains("/.git/") &&
                        !normalized.Contains("/node_modules/") &&
-                       !normalized.Contains("/MEGA-AUDITORIA/") &&
                        !normalized.Contains("/StrykerOutput/") &&
                        !normalized.Contains("/artifacts/") &&
                        !normalized.Contains("/BenchmarkDotNet.Artifacts/") &&
@@ -285,7 +380,6 @@ public sealed class ConcurrencyArchitectureTests
                 string trimmed = line.Trim();
                 if (System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^(public|internal|private|protected)?\s*(sealed|abstract|static|readonly)?\s*(class|struct|record|interface|enum)\s+[A-Za-z0-9_]+"))
                 {
-                    // Check if it is top-level (not indented deeply as a nested type)
                     if (!line.StartsWith("        ", StringComparison.Ordinal) && !line.StartsWith("\t\t", StringComparison.Ordinal))
                     {
                         topLevelTypes++;
@@ -326,6 +420,237 @@ public sealed class ConcurrencyArchitectureTests
             .ToList();
 
         invalidFiles.Should().BeEmpty($"All source .cs files must have the standard MIT license header: {string.Join(", ", invalidFiles)}");
+    }
+
+    private static void AssertHasNoForbiddenDependencies(Assembly assembly, params string[] forbiddenDependencies)
+    {
+        var violations = new HashSet<string>(StringComparer.Ordinal);
+        string assemblyName = assembly.GetName().Name ?? assembly.FullName ?? "UnknownAssembly";
+
+        foreach (AssemblyName referencedAssembly in assembly.GetReferencedAssemblies())
+        {
+            if (MatchesForbiddenPrefix(referencedAssembly.Name, forbiddenDependencies))
+            {
+                violations.Add($"{assemblyName}->AssemblyReference:{referencedAssembly.Name}");
+            }
+        }
+
+        InspectCustomAttributes(assembly.GetCustomAttributesData(), assemblyName, forbiddenDependencies, violations);
+
+        const BindingFlags AllDeclared =
+            BindingFlags.Public |
+            BindingFlags.NonPublic |
+            BindingFlags.Instance |
+            BindingFlags.Static |
+            BindingFlags.DeclaredOnly;
+
+        foreach (Type type in assembly.GetTypes())
+        {
+            string ownerName = type.FullName ?? type.Name;
+            InspectTypeDependency(type.BaseType, ownerName, forbiddenDependencies, violations);
+            InspectCustomAttributes(type.GetCustomAttributesData(), ownerName, forbiddenDependencies, violations);
+
+            if (type.IsGenericTypeDefinition)
+            {
+                foreach (Type genericParam in type.GetGenericArguments())
+                {
+                    foreach (Type constraint in genericParam.GetGenericParameterConstraints())
+                    {
+                        InspectTypeDependency(constraint, ownerName, forbiddenDependencies, violations);
+                    }
+                }
+            }
+
+            foreach (Type iface in type.GetInterfaces())
+            {
+                InspectTypeDependency(iface, ownerName, forbiddenDependencies, violations);
+            }
+
+            foreach (FieldInfo field in type.GetFields(AllDeclared))
+            {
+                InspectTypeDependency(field.FieldType, ownerName, forbiddenDependencies, violations);
+                InspectCustomAttributes(field.GetCustomAttributesData(), ownerName, forbiddenDependencies, violations);
+            }
+
+            foreach (PropertyInfo prop in type.GetProperties(AllDeclared))
+            {
+                InspectTypeDependency(prop.PropertyType, ownerName, forbiddenDependencies, violations);
+                InspectCustomAttributes(prop.GetCustomAttributesData(), ownerName, forbiddenDependencies, violations);
+                foreach (ParameterInfo indexParam in prop.GetIndexParameters())
+                {
+                    InspectTypeDependency(indexParam.ParameterType, ownerName, forbiddenDependencies, violations);
+                }
+            }
+
+            foreach (EventInfo evt in type.GetEvents(AllDeclared))
+            {
+                InspectTypeDependency(evt.EventHandlerType, ownerName, forbiddenDependencies, violations);
+                InspectCustomAttributes(evt.GetCustomAttributesData(), ownerName, forbiddenDependencies, violations);
+            }
+
+            foreach (ConstructorInfo ctor in type.GetConstructors(AllDeclared))
+            {
+                InspectCustomAttributes(ctor.GetCustomAttributesData(), ownerName, forbiddenDependencies, violations);
+                foreach (ParameterInfo param in ctor.GetParameters())
+                {
+                    InspectTypeDependency(param.ParameterType, ownerName, forbiddenDependencies, violations);
+                    InspectCustomAttributes(param.GetCustomAttributesData(), ownerName, forbiddenDependencies, violations);
+                }
+
+                InspectMethodBody(ctor, ownerName, forbiddenDependencies, violations);
+            }
+
+            foreach (MethodInfo method in type.GetMethods(AllDeclared))
+            {
+                InspectTypeDependency(method.ReturnType, ownerName, forbiddenDependencies, violations);
+                InspectCustomAttributes(method.GetCustomAttributesData(), ownerName, forbiddenDependencies, violations);
+                InspectCustomAttributes(method.ReturnParameter.GetCustomAttributesData(), ownerName, forbiddenDependencies, violations);
+
+                if (method.IsGenericMethodDefinition)
+                {
+                    foreach (Type genericParam in method.GetGenericArguments())
+                    {
+                        foreach (Type constraint in genericParam.GetGenericParameterConstraints())
+                        {
+                            InspectTypeDependency(constraint, ownerName, forbiddenDependencies, violations);
+                        }
+                    }
+                }
+
+                foreach (ParameterInfo param in method.GetParameters())
+                {
+                    InspectTypeDependency(param.ParameterType, ownerName, forbiddenDependencies, violations);
+                    InspectCustomAttributes(param.GetCustomAttributesData(), ownerName, forbiddenDependencies, violations);
+                }
+
+                InspectMethodBody(method, ownerName, forbiddenDependencies, violations);
+            }
+        }
+
+        violations.Should().BeEmpty(
+            $"Assembly '{assemblyName}' must not depend on forbidden assemblies or namespaces: {string.Join(", ", violations)}");
+    }
+
+    private static void InspectMethodBody(
+        MethodBase method,
+        string ownerName,
+        IReadOnlyList<string> forbiddenDependencies,
+        HashSet<string> violations)
+    {
+        MethodBody? body = method.GetMethodBody();
+        if (body is null)
+        {
+            return;
+        }
+
+        foreach (LocalVariableInfo local in body.LocalVariables)
+        {
+            InspectTypeDependency(local.LocalType, ownerName, forbiddenDependencies, violations);
+        }
+
+        foreach (ExceptionHandlingClause clause in body.ExceptionHandlingClauses)
+        {
+            if (clause.Flags == ExceptionHandlingClauseOptions.Clause)
+            {
+                InspectTypeDependency(clause.CatchType, ownerName, forbiddenDependencies, violations);
+            }
+        }
+    }
+
+    private static void InspectCustomAttributes(
+        IList<CustomAttributeData> attributes,
+        string ownerName,
+        IReadOnlyList<string> forbiddenDependencies,
+        HashSet<string> violations)
+    {
+        foreach (CustomAttributeData attr in attributes)
+        {
+            InspectTypeDependency(attr.AttributeType, ownerName, forbiddenDependencies, violations);
+            foreach (CustomAttributeTypedArgument arg in attr.ConstructorArguments)
+            {
+                InspectTypedArgument(arg, ownerName, forbiddenDependencies, violations);
+            }
+
+            foreach (CustomAttributeNamedArgument namedArg in attr.NamedArguments)
+            {
+                InspectTypedArgument(namedArg.TypedValue, ownerName, forbiddenDependencies, violations);
+            }
+        }
+    }
+
+    private static void InspectTypedArgument(
+        CustomAttributeTypedArgument argument,
+        string ownerName,
+        IReadOnlyList<string> forbiddenDependencies,
+        HashSet<string> violations)
+    {
+        InspectTypeDependency(argument.ArgumentType, ownerName, forbiddenDependencies, violations);
+        if (argument.Value is Type typeValue)
+        {
+            InspectTypeDependency(typeValue, ownerName, forbiddenDependencies, violations);
+        }
+        else if (argument.Value is IReadOnlyCollection<CustomAttributeTypedArgument> nestedArgs)
+        {
+            foreach (CustomAttributeTypedArgument nested in nestedArgs)
+            {
+                InspectTypedArgument(nested, ownerName, forbiddenDependencies, violations);
+            }
+        }
+    }
+
+    private static void InspectTypeDependency(
+        Type? dependencyType,
+        string ownerName,
+        IReadOnlyList<string> forbiddenDependencies,
+        HashSet<string> violations)
+    {
+        if (dependencyType is null || dependencyType.IsGenericParameter)
+        {
+            return;
+        }
+
+        while (dependencyType.HasElementType)
+        {
+            dependencyType = dependencyType.GetElementType()!;
+            if (dependencyType.IsGenericParameter)
+            {
+                return;
+            }
+        }
+
+        if (dependencyType.IsGenericType)
+        {
+            foreach (Type arg in dependencyType.GetGenericArguments())
+            {
+                InspectTypeDependency(arg, ownerName, forbiddenDependencies, violations);
+            }
+        }
+
+        if (MatchesForbiddenPrefix(dependencyType.Namespace, forbiddenDependencies) ||
+            MatchesForbiddenPrefix(dependencyType.Assembly.GetName().Name, forbiddenDependencies))
+        {
+            violations.Add($"{ownerName}->{dependencyType.FullName}");
+        }
+    }
+
+    private static bool MatchesForbiddenPrefix(string? candidate, IReadOnlyList<string> forbiddenDependencies)
+    {
+        if (string.IsNullOrEmpty(candidate))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < forbiddenDependencies.Count; i++)
+        {
+            string forbidden = forbiddenDependencies[i];
+            if (candidate.Equals(forbidden, StringComparison.OrdinalIgnoreCase) ||
+                candidate.StartsWith(forbidden + ".", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string FindSolutionRoot()

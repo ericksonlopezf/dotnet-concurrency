@@ -86,6 +86,43 @@ public sealed class ConflictResolverTests
             .WithParameterName("proposedEntity");
     }
 
+    private sealed class VersionedResolverAccount : IMutableVersionedEntity
+    {
+        public string Id { get; init; } = string.Empty;
+        public decimal Balance { get; set; }
+        public long Version { get; set; }
+    }
+
+    [Fact]
+    public async Task LastWriteWinsConflictResolver_ConfiguredWithVersionSyncAndNonRetryableFilter_ShouldSynchronizeAndReject()
+    {
+        var strictLww = new LastWriteWinsConflictResolver<VersionedResolverAccount>(synchronizeVersionFromActual: true, rejectNonRetryable: true);
+
+        // 1. Rejects NonRetryable and Fatal conflicts
+        var proposed1 = new VersionedResolverAccount { Id = "c1", Balance = 500, Version = 1 };
+        var nonRetryable = new ConcurrencyConflict("c1", "VersionedResolverAccount", ConcurrencyConflictType.LockUnavailable, ConcurrencyConflictClassification.NonRetryable, "Op", "NoWait");
+        ConflictResolution<VersionedResolverAccount> rej1 = await strictLww.ResolveAsync(proposed1, null, nonRetryable);
+        rej1.IsResolved.Should().BeFalse();
+        rej1.Reason.Should().Contain("NonRetryable");
+
+        var fatal = new ConcurrencyConflict("c1", "VersionedResolverAccount", ConcurrencyConflictType.Custom, ConcurrencyConflictClassification.Fatal, "Op", "Corrupt");
+        ConflictResolution<VersionedResolverAccount> rej2 = await strictLww.ResolveAsync(proposed1, null, fatal);
+        rej2.IsResolved.Should().BeFalse();
+
+        // 2. Synchronizes version from currentDatabaseEntity when present
+        var dbEntity = new VersionedResolverAccount { Id = "c1", Balance = 300, Version = 9 };
+        var staleConflict = ConcurrencyConflict.VersionMismatch("c1", "VersionedResolverAccount", ExpectedVersion.Specific(1), ActualVersion.From(9));
+        ConflictResolution<VersionedResolverAccount> syncFromDb = await strictLww.ResolveAsync(proposed1, dbEntity, staleConflict);
+        syncFromDb.IsResolved.Should().BeTrue();
+        proposed1.Version.Should().Be(9);
+
+        // 3. Synchronizes version from conflict.ActualVersion when currentDatabaseEntity is null
+        var proposed2 = new VersionedResolverAccount { Id = "c2", Balance = 700, Version = 2 };
+        ConflictResolution<VersionedResolverAccount> syncFromConflict = await strictLww.ResolveAsync(proposed2, null, staleConflict);
+        syncFromConflict.IsResolved.Should().BeTrue();
+        proposed2.Version.Should().Be(9);
+    }
+
     [Theory]
     [InlineData(ConflictResolutionStrategy.MergeDomainSpecific)]
     [InlineData(ConflictResolutionStrategy.RefreshAndRetry)]

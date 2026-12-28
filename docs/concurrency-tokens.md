@@ -73,4 +73,6 @@ When exposing endpoints via ASP.NET Core Minimal APIs:
 1. Provide `ETag: W/"<token.Value>"` in GET responses.
 2. Read `If-Match: "<token.Value>"` in PUT/PATCH requests.
 3. Validate using `OptimisticConcurrencyChecker.CheckToken(expectedToken, actualToken, ...)`.
-4. Return `412 Precondition Failed` if a token mismatch is classified.
+4. Return `412 Precondition Failed` (or RFC 7807 `409 Conflict` via `ConcurrencyConflictMiddleware`) if a token mismatch is classified.
+
+> **Cross-Type Equality Note**: `ConcurrencyToken.Equals(IConcurrencyToken?)` and `XminConcurrencyToken.Equals(IConcurrencyToken?)` compare both `TokenKind` and `Value`, whereas `SqlServerRowVersionToken.Equals(IConcurrencyToken?)` and `OracleRowScnToken.Equals(IConcurrencyToken?)` compare `Value` (`StringComparison.Ordinal`) directly without checking `TokenKind`. Additionally, `default(SqlServerRowVersionToken).Equals(SqlServerRowVersionToken.None)` evaluates to `false` (`_bytes == null` vs zero-length array).

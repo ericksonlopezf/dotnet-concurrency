@@ -8,27 +8,27 @@
 
 ## 2. BenchmarkDotNet Results
 
-> **Important**: The results below are **illustrative measurements** captured during development on specific hardware. They are provided to demonstrate the allocation profile and relative performance characteristics of the library's core operations. Actual results vary based on hardware architecture, OS scheduler, and .NET runtime version.
->
-> To obtain measurements representative of your deployment environment, run the benchmarks locally using the instructions in [Section 4](#4-running-benchmarks-locally).
+> **Environment:** `BenchmarkDotNet v0.15.8`, Linux Ubuntu 24.04.5 LTS (Noble Numbat), AMD EPYC 7763 3.15 GHz (4 logical, 2 physical cores), `.NET SDK 10.0.401` / `.NET 10.0.12` (`X64 RyuJIT x86-64-v3`). Measured outputs are stored in `benchmarks/results/results/*-report-github.md`.
 
-*Reference measurements (AMD Ryzen / Intel Core, .NET 10.0, Server GC, Release mode):*
-
-| Benchmark Operation | Mean Execution Time | Error | StdDev | Allocated Memory |
-|---|---|---|---|---|
-| `DirectVersionComparison` | **0.31 ns** | 0.005 ns | 0.004 ns | **0 B** |
-| `CheckerCheckVersion` | **1.14 ns** | 0.012 ns | 0.011 ns | **0 B** |
-| `CheckerCheckToken` | **3.85 ns** | 0.041 ns | 0.038 ns | **0 B** |
-| `ControllerExecuteCasAsync` | **18.20 ns** | 0.150 ns | 0.140 ns | **0 B** |
-| `ResultConversion` | **8.42 ns** | 0.082 ns | 0.076 ns | **0 B** |
+| Benchmark Operation | Mean | StdDev | Gen0 | Allocated | Notes |
+|---|---:|---:|---:|---:|---|
+| `DirectVersionComparison` | **0.1350 ns** | 0.0033 ns | - | **0 B** | Stack value comparison |
+| `CheckerCheckVersion` | **0.5336 ns** | 0.0063 ns | - | **0 B** | Zero-allocation version check hot path |
+| `ResultConversion` | **3.4445 ns** | 0.0047 ns | - | **0 B** | Zero-allocation `CasResult<T>` to `Result<T>` conversion |
+| `CheckerCheckToken` | **22.8653 ns** | 0.1262 ns | 0.0038 | **64 B** | Polymorphic `IConcurrencyToken` interface call (boxes 2 structs) |
+| `ControllerExecuteCasAsync` | **182.1842 ns** | 0.0803 ns | - | **0 B** | Steady-state pooled lock path |
+| `SingleWorkerUncontendedCas` | **201.6 ns** | 0.24 ns | 0.0029 | **48 B** | Uncontended single-worker CAS execution |
+| `VersionPreconditionMismatchEvaluation` | **238.9 ns** | 3.44 ns | 0.0339 | **568 B** | Mismatch detection + `ConcurrencyConflict` enrichment |
+| `RejectFatalConflictImmediately` | **106.5 ns** | 1.70 ns | 0.0129 | **216 B** | Immediate fatal conflict rejection |
+| `ResolveTransientConflictWithMerge` | **115.2 ns** | 0.74 ns | 0.0134 | **224 B** | Domain merge conflict resolution |
 
 ---
 
 ## 3. Allocation & Throughput Analysis
 
-1. **Zero Heap Allocations on Hot Paths**: `OptimisticConcurrencyChecker.CheckVersion` incurs strictly **0 bytes** of heap allocation, executing in ~1.14 nanoseconds on reference hardware.
-2. **Zero-Allocation Struct Behaviors**: Struct continuations in `EricksonLopez.Mediator` bypass state machine allocations on synchronous or cached fast paths.
-3. **No Garbage Collection Pressure**: By avoiding reference types for version and token value objects, high-throughput message consumer pipelines operate without triggering Gen 0 GC pauses under heavy load.
+1. **Zero Heap Allocations on Version Hot Paths**: `OptimisticConcurrencyChecker.CheckVersion`, `ExpectedVersion.Matches`, and `ConcurrencyVersion.TryParse(ReadOnlySpan<char>)` incur strictly **0 bytes** of heap allocation on the no-conflict path.
+2. **Polymorphic Token & Conflict Allocation Trade-offs**: Passing struct tokens through polymorphic `IConcurrencyToken` (`CheckerCheckToken`) boxes each struct (`64 B` total across expected + actual), whereas generic `CheckToken<TToken>` avoids boxing. Detecting a mismatch allocates a `ConcurrencyConflict` record for diagnostic enrichment.
+3. **Bounded Striped Lock Pooling**: `ConcurrencyController` reuses `RefCountedLock` (`SemaphoreSlim`) instances across keys up to `ConcurrencyOptions.MaxPooledLocks` (`4096` by default), preventing unbounded high-water-mark memory retention after transient cardinality bursts.
 
 ---
 
@@ -40,19 +40,19 @@ dotnet run \
   --project benchmarks/EricksonLopez.Concurrency.Benchmarks \
   -c Release \
   --framework net10.0 \
-  -- --filter "*" --job short --runtimes net8.0 net10.0 --exporters json markdown
+  -- --filter "*" --job short --runtimes net10.0 --exporters json markdown
 ```
 
-### Full Weekly-Style Run (Cross-TFM, All Exporters)
+### Full Weekly-Style Run (All Exporters)
 ```bash
 dotnet run \
   --project benchmarks/EricksonLopez.Concurrency.Benchmarks \
   -c Release \
   --framework net10.0 \
-  -- --filter "*" --runtimes net8.0 net9.0 net10.0 --exporters json markdown \
+  -- --filter "*" --runtimes net10.0 --exporters json markdown \
   --artifacts ./benchmarks/results
 ```
 
 Benchmark results are saved to `benchmarks/results/`. Markdown summaries are committed to the repository by the `weekly-benchmarks.yml` workflow and used as the regression baseline by the `benchmark-regression-gate.yml` workflow on pull requests.
 
-See [docs/ci-cd.md](ci-cd.md) for the benchmark regression gate configuration (default threshold: 10% regression).
+See [docs/ci-cd.md](ci-cd.md) for the benchmark regression gate configuration (default threshold: 5% regression).

@@ -13,6 +13,7 @@ public static class MariaDbConcurrencyErrorClassifier
 {
     private const int DeadlockErrorNumber = 1213;         // ER_LOCK_DEADLOCK
     private const int LockWaitTimeoutErrorNumber = 1205;   // ER_LOCK_WAIT_TIMEOUT
+    private const int LockNowaitErrorNumber = 3572;        // ER_LOCK_NOWAIT
     private const int DuplicateEntryErrorNumber = 1062;    // ER_DUP_ENTRY
 
     /// <summary>
@@ -20,60 +21,24 @@ public static class MariaDbConcurrencyErrorClassifier
     /// </summary>
     /// <param name="exception">The exception to inspect.</param>
     /// <returns><see langword="true"/> if the error represents a deadlock; otherwise, <see langword="false"/>.</returns>
-    public static bool IsDeadlock(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        if (exception is MySqlException mySqlEx && mySqlEx.Number == DeadlockErrorNumber)
-        {
-            return true;
-        }
-
-        return exception.InnerException is not null && IsDeadlock(exception.InnerException);
-    }
+    public static bool IsDeadlock(Exception? exception) =>
+        MatchesException(exception, static ex => ex.Number == DeadlockErrorNumber);
 
     /// <summary>
-    /// Determines whether the specified exception represents a lock wait timeout (Error 1205).
+    /// Determines whether the specified exception represents a lock wait timeout or NOWAIT lock contention (Error 1205 or 3572).
     /// </summary>
     /// <param name="exception">The exception to inspect.</param>
-    /// <returns><see langword="true"/> if the error represents a lock timeout; otherwise, <see langword="false"/>.</returns>
-    public static bool IsLockTimeout(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        if (exception is MySqlException mySqlEx && mySqlEx.Number == LockWaitTimeoutErrorNumber)
-        {
-            return true;
-        }
-
-        return exception.InnerException is not null && IsLockTimeout(exception.InnerException);
-    }
+    /// <returns><see langword="true"/> if the error represents a lock timeout or unavailable NOWAIT lock; otherwise, <see langword="false"/>.</returns>
+    public static bool IsLockTimeout(Exception? exception) =>
+        MatchesException(exception, static ex => ex.Number is LockWaitTimeoutErrorNumber or LockNowaitErrorNumber);
 
     /// <summary>
     /// Determines whether the specified exception represents a duplicate key violation (Error 1062).
     /// </summary>
     /// <param name="exception">The exception to inspect.</param>
     /// <returns><see langword="true"/> if the error represents a duplicate entry; otherwise, <see langword="false"/>.</returns>
-    public static bool IsUniqueViolation(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        if (exception is MySqlException mySqlEx && mySqlEx.Number == DuplicateEntryErrorNumber)
-        {
-            return true;
-        }
-
-        return exception.InnerException is not null && IsUniqueViolation(exception.InnerException);
-    }
+    public static bool IsUniqueViolation(Exception? exception) =>
+        MatchesException(exception, static ex => ex.Number == DuplicateEntryErrorNumber);
 
     /// <summary>
     /// Determines whether the specified exception represents a transient failure suitable for retry.
@@ -111,6 +76,19 @@ public static class MariaDbConcurrencyErrorClassifier
             return true;
         }
 
+        if (exception is AggregateException aggregate)
+        {
+            foreach (Exception inner in aggregate.InnerExceptions)
+            {
+                if (IsTransient(inner))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         return exception.InnerException is not null && IsTransient(exception.InnerException);
     }
 
@@ -122,7 +100,7 @@ public static class MariaDbConcurrencyErrorClassifier
     /// <param name="entityType">The type name of the entity involved.</param>
     /// <param name="operation">The operation name being executed.</param>
     /// <returns>A populated <see cref="ConcurrencyConflict"/> if recognized as a concurrency error; otherwise, <see langword="null"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
     public static ConcurrencyConflict? ToConcurrencyConflict(
         MySqlException exception,
         string entityId,
@@ -180,5 +158,59 @@ public static class MariaDbConcurrencyErrorClassifier
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Translates an arbitrary <see cref="Exception"/> (including wrapped or <see cref="AggregateException"/> instances) into a structured <see cref="ConcurrencyConflict"/> if it contains a MariaDB concurrency error.
+    /// </summary>
+    /// <param name="exception">The exception caught during database operations.</param>
+    /// <param name="entityId">The unique identifier of the entity involved.</param>
+    /// <param name="entityType">The type name of the entity involved.</param>
+    /// <param name="operation">The operation name being executed.</param>
+    /// <returns>A populated <see cref="ConcurrencyConflict"/> if recognized as a concurrency error; otherwise, <see langword="null"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
+    public static ConcurrencyConflict? ToConcurrencyConflict(
+        Exception exception,
+        string entityId,
+        string entityType,
+        string? operation = null)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        MySqlException? matched = FindMySqlException(
+            exception,
+            static ex => ex.Number is DeadlockErrorNumber or LockWaitTimeoutErrorNumber or LockNowaitErrorNumber or DuplicateEntryErrorNumber);
+
+        return matched is not null ? ToConcurrencyConflict(matched, entityId, entityType, operation) : null;
+    }
+
+    private static bool MatchesException(Exception? exception, Func<MySqlException, bool> predicate) =>
+        FindMySqlException(exception, predicate) is not null;
+
+    private static MySqlException? FindMySqlException(Exception? exception, Func<MySqlException, bool> predicate)
+    {
+        if (exception is null)
+        {
+            return null;
+        }
+
+        if (exception is MySqlException mySqlEx && predicate(mySqlEx))
+        {
+            return mySqlEx;
+        }
+
+        if (exception is AggregateException aggregate)
+        {
+            foreach (Exception inner in aggregate.InnerExceptions)
+            {
+                MySqlException? found = FindMySqlException(inner, predicate);
+                if (found is not null)
+                {
+                    return found;
+                }
+            }
+        }
+
+        return FindMySqlException(exception.InnerException, predicate);
     }
 }

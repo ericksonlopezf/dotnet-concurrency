@@ -58,7 +58,8 @@ public readonly struct SqlServerRowVersionToken : IConcurrencyToken, IEquatable<
     /// </summary>
     /// <param name="hexString">The hexadecimal string to parse.</param>
     /// <returns>A new <see cref="SqlServerRowVersionToken"/> instance.</returns>
-    /// <exception cref="ArgumentException"><paramref name="hexString"/> is <see langword="null"/> or whitespace</exception>
+    /// <exception cref="ArgumentException"><paramref name="hexString"/> is <see langword="null"/> or whitespace.</exception>
+    /// <exception cref="FormatException"><paramref name="hexString"/> is not a valid hexadecimal string.</exception>
     public static SqlServerRowVersionToken Parse(string hexString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hexString);
@@ -68,6 +69,12 @@ public readonly struct SqlServerRowVersionToken : IConcurrencyToken, IEquatable<
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// When comparing against a non-<see cref="SqlServerRowVersionToken"/> <see cref="IConcurrencyToken"/>, equality compares
+    /// <see cref="Value"/> using <see cref="StringComparison.Ordinal"/> without validating <see cref="TokenKind"/>.
+    /// Additionally, <c>default(SqlServerRowVersionToken).Equals(SqlServerRowVersionToken.None)</c> evaluates to <see langword="false"/>
+    /// because the backing byte array is <see langword="null"/> on <c>default</c> and zero-length on <see cref="None"/>.
+    /// </remarks>
     public bool Equals(IConcurrencyToken? other)
     {
         if (other is null)
@@ -115,11 +122,40 @@ public readonly struct SqlServerRowVersionToken : IConcurrencyToken, IEquatable<
     /// <inheritdoc />
     public int CompareTo(SqlServerRowVersionToken other)
     {
-        return string.Compare(Value, other.Value, StringComparison.Ordinal);
+        if (_bytes is null)
+        {
+            return other._bytes is null ? 0 : -1;
+        }
+
+        if (other._bytes is null)
+        {
+            return 1;
+        }
+
+        ReadOnlySpan<byte> left = _bytes;
+        ReadOnlySpan<byte> right = other._bytes;
+
+        while (left.Length > 0 && left[0] == 0)
+        {
+            left = left[1..];
+        }
+
+        while (right.Length > 0 && right[0] == 0)
+        {
+            right = right[1..];
+        }
+
+        if (left.Length != right.Length)
+        {
+            return left.Length.CompareTo(right.Length);
+        }
+
+        int magnitudeComparison = left.SequenceCompareTo(right);
+        return magnitudeComparison != 0 ? magnitudeComparison : _bytes.Length.CompareTo(other._bytes.Length);
     }
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="SqlServerRowVersionToken"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="SqlServerRowVersionToken"/>.</exception>
     public int CompareTo(object? obj)
     {
         if (obj is null)

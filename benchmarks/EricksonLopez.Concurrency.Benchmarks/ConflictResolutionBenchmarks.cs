@@ -13,7 +13,9 @@ public class ConflictResolutionBenchmarks
     public sealed class OrderAggregate : IVersionedEntity
     {
         public string Id { get; init; } = "order-555";
+
         public decimal TotalAmount { get; set; } = 250m;
+
         public long Version { get; set; } = 3;
     }
 

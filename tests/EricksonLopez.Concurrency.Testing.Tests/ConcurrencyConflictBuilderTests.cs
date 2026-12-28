@@ -113,6 +113,9 @@ public sealed class ConcurrencyConflictBuilderTests
         Action actMetaKey = () => builder.WithMetadata(null!, "val");
         actMetaKey.Should().Throw<ArgumentNullException>().WithParameterName("key");
 
+        Action actMetaBothNull = () => builder.WithMetadata(null!, null!);
+        actMetaBothNull.Should().Throw<ArgumentNullException>().WithParameterName("key");
+
         Action actMetaVal = () => builder.WithMetadata("key", null!);
         actMetaVal.Should().Throw<ArgumentNullException>().WithParameterName("value");
     }

@@ -54,8 +54,10 @@ public sealed class StressConcurrencyTests
         int conflicts = casResults.Count(r => r.IsConflict);
 
         (successes + conflicts).Should().Be(totalWriters);
-        successes.Should().BeGreaterThanOrEqualTo(1);
-        conflicts.Should().Be(totalWriters - successes);
+        successes.Should().Be(1);
+        conflicts.Should().Be(totalWriters - 1);
+        aggregate.Counter.Should().Be(1);
+        aggregate.Version.Should().Be(2);
     }
 
     [Fact]

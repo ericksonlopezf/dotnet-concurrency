@@ -19,7 +19,7 @@ public static class ConcurrencyDiagnostics
     /// <summary>
     /// Specifies the current semantic version of the instrumentation source.
     /// </summary>
-    public const string Version = "2.0.0";
+    public const string Version = "3.0.0";
 
     /// <summary>
     /// Gets the <see cref="System.Diagnostics.ActivitySource"/> for distributed tracing instrumentation.
@@ -48,8 +48,11 @@ public static class ConcurrencyDiagnostics
         description: "Measures the number of successful concurrency operations.");
 
     /// <summary>
-    /// Gets the counter measuring the total number of failed concurrency operations.
+    /// Gets the counter reserved for measuring failed concurrency operations.
     /// </summary>
+    /// <remarks>
+    /// Reserved instrument in v3.0.0; conflicts are emitted via <see cref="ConflictsCounter"/> and successes via <see cref="SuccessesCounter"/>.
+    /// </remarks>
     public static readonly Counter<long> FailuresCounter = Meter.CreateCounter<long>(
         "concurrency.failures",
         unit: "{failure}",

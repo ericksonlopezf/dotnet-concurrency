@@ -14,10 +14,10 @@ Accepted
 In-memory domain aggregates require safe state transitions when subjected to concurrent actor calls or asynchronous batch processes.
 
 ## Decision
-Provide IConcurrencyController.ExecuteCasAsync<TEntity> which validates version preconditions before applying the domain mutation delegate and monotonically advancing Version.Next().
+Provide `IConcurrencyController.ExecuteCasAsync<TEntity>` which validates version preconditions before applying the domain mutation delegate and monotonically advancing `Version.Next()` using `checked(Value + 1)` arithmetic (throwing `OverflowException` if `long.MaxValue` is reached rather than silently wrapping around).
 
 ## Consequences
-Predictable in-memory state transitions; prevention of Lost Updates before database persistence; clean integration with OpenTelemetry metrics.
+Predictable in-memory state transitions; prevention of Lost Updates before database persistence; deterministic overflow protection; clean integration with OpenTelemetry metrics.
 
 ## Compliance & Invariants
 - **Native AOT Compatible**: Yes

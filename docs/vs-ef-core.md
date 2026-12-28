@@ -25,15 +25,6 @@ This document outlines the differences between `EricksonLopez.Concurrency` and t
 
 #### In Entity Framework Core:
 ```csharp
-public class Order
-{
-    public int Id { get; set; }
-    public decimal Total { get; set; }
-    
-    [Timestamp]
-    public byte[] RowVersion { get; set; }
-}
-
 // In repository / service:
 try
 {
@@ -44,23 +35,26 @@ catch (DbUpdateConcurrencyException ex)
 {
     // Need to reload entry, compare values manually...
 }
+
+public class Order
+{
+    public int Id { get; set; }
+    public decimal Total { get; set; }
+    
+    [Timestamp]
+    public byte[] RowVersion { get; set; }
+}
 ```
 
 #### In EricksonLopez.Concurrency + Dapper:
 ```csharp
-public class Order : IVersionedEntity
-{
-    public string Id { get; set; } = string.Empty;
-    public decimal Total { get; set; }
-    public long Version { get; set; }
-}
-
 // In Dapper repository:
-var (conflict, rows) = await connection.ExecuteOptimisticAsync(
+ConcurrencyConflict? conflict = await connection.ExecuteOptimisticAsync(
     "UPDATE Orders SET Total = @Total, Version = Version + 1 WHERE Id = @Id AND Version = @ExpectedVersion",
     new { order.Id, order.Total, ExpectedVersion = order.Version },
     ExpectedVersion.Specific(order.Version),
-    order.Id);
+    order.Id,
+    nameof(Order));
 
 if (conflict is not null)
 {
@@ -69,6 +63,13 @@ if (conflict is not null)
     {
         // Safe to retry
     }
+}
+
+public class Order : IVersionedEntity
+{
+    public string Id { get; set; } = string.Empty;
+    public decimal Total { get; set; }
+    public long Version { get; set; }
 }
 ```
 

@@ -20,6 +20,7 @@ A comprehensive collection of production engineering recipes for solving optimis
 12. [Recipe 12: MySQL and MariaDB Error and Timeout Classification](#recipe-12-mysql-and-mariadb-error-and-timeout-classification)
 13. [Recipe 13: Oracle ORA_ROWSCN Tokens and Lock Waits](#recipe-13-oracle-ora_rowscn-tokens-and-lock-waits)
 14. [Recipe 14: SQLite Database Locked and Busy Handling](#recipe-14-sqlite-database-locked-and-busy-handling)
+15. [Recipe 15: Native AOT HTTP 409 JSON, Closed-Generic Mediator & UInt32 Type Handlers](#recipe-15-native-aot-http-409-json-closed-generic-mediator--uint32-type-handlers)
 
 ---
 
@@ -182,7 +183,7 @@ Use `IConcurrencyController.ExecuteCasAsync` with a mutation delegate executed u
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.Controllers;
 
-public sealed class InventoryStock : IVersionedEntity
+public sealed class InventoryStock : IMutableVersionedEntity
 {
     public string Sku { get; init; } = string.Empty;
     public int Available { get; set; }
@@ -510,7 +511,7 @@ public class AccountCommandHandlerTests
         fakeController.WithConflictOnNextWrite(simulatedConflict);
 
         // 2. Act
-        var account = new BankAccount("ACC-101", "Bob", 100m, 1);
+        var account = new BankAccount { AccountId = "ACC-101", Balance = 100m, Version = 1 };
         ConcurrencyConflict? conflict = fakeController.VerifyVersion(account, ExpectedVersion.Specific(1), account.AccountId);
 
         // 3. Assert
@@ -562,13 +563,13 @@ app.UseConcurrencyConflictHandling();
 // Or return explicitly in Minimal APIs
 app.MapPut("/api/v1/accounts/{id}", (string id, HttpRequest request, BankAccount updated) =>
 {
-    long? expectedVersion = request.GetExpectedConcurrencyVersion();
+    ExpectedVersion? expectedVersion = request.GetExpectedConcurrencyVersion();
     
     // Simulate collision:
     var conflict = ConcurrencyConflict.VersionMismatch(
         id, 
         "BankAccount", 
-        ExpectedVersion.Specific(expectedVersion ?? 1), 
+        expectedVersion ?? ExpectedVersion.Specific(1), 
         ActualVersion.From(2));
     
     return Results.Extensions.ConcurrencyConflict(conflict, request.Path);
@@ -611,7 +612,12 @@ var resolver = new RefreshAndRetryConflictResolver<BankAccount>(
     {
         // Reapply deposit differential over newly reloaded balance
         decimal delta = proposed.Balance - 1000m;
-        return new BankAccount(fresh.AccountId, fresh.Owner, fresh.Balance + delta, fresh.Version + 1);
+        return new BankAccount
+        {
+            AccountId = fresh.AccountId,
+            Balance = fresh.Balance + delta,
+            Version = fresh.Version + 1
+        };
     },
     maxRetries: 3);
 
@@ -670,7 +676,7 @@ catch (MySqlException ex)
 
 ### Best Practices
 - Avoid indefinite lock waits in pessimistic row-locking queries.
-- Use `FOR UPDATE NOWAIT` in MySQL (`MySqlLockMode.ForUpdateNoWait`) to fail immediately when a resource is held.
+- Use `FOR UPDATE NOWAIT` in MySQL (`MySqlLockMode.ForUpdateNowait`) to fail immediately when a resource is held.
 
 ### Common Pitfalls
 - Assuming all MySqlConnector exceptions are transient without passing them through the classifier.
@@ -689,8 +695,8 @@ Use `OracleRowScnToken`, `OracleLockExtensions`, and `OracleConcurrencyErrorClas
 ```csharp
 using EricksonLopez.Concurrency.Oracle;
 
-// 1. Generate query with 10-second bounded lock wait
-string oracleSql = "SELECT id, balance FROM accounts WHERE id = @Id".WithOracleLockWait(10);
+// 1. Generate query with 10-second bounded lock wait (ODP.NET ':Id' syntax, no trailing ';')
+string oracleSql = "SELECT id, balance FROM accounts WHERE id = :Id".WithOracleLockWait(10);
 
 // 2. Parse and compare SCN retrieved from ORA_ROWSCN
 var scnToken = OracleRowScnToken.Parse("184467440737");
@@ -747,4 +753,86 @@ catch (SqliteException ex)
 
 ### Common Pitfalls
 - Retrying immediately in SQLite without randomized jitter or delay, exacerbating database file contention.
+
+---
+
+## Recipe 15: Native AOT HTTP 409 JSON, Closed-Generic Mediator & UInt32 Type Handlers
+
+### Problem
+When publishing .NET 10 services with `<PublishAot>true</PublishAot>`, reflection-based `ProblemDetails` JSON serialization, open-generic `IPipelineBehavior<,>` registration for value-type `Result<T>` responses, and ADO.NET `DbType.UInt32` parameter binding for PostgreSQL `xmin` fail at runtime or fail provider validation.
+
+### Solution
+Register `AddConcurrencyAspNetCore()` (source-generated `ConcurrencyProblemDetailsJsonContext`), `AddConcurrencyMediatorBehavior<TRequest, TResponse>()` (closed-generic AOT rooting), `AddEricksonLopezConcurrencyDapper()` (`UInt32BigIntTypeHandler`), and bind `XminConcurrencyToken` via `RowVersionTypeHandler`.
+
+### Complete Code
+```csharp
+using System;
+using System.Data;
+using System.Text.Json;
+using EricksonLopez.Concurrency.Abstractions;
+using EricksonLopez.Concurrency.AspNetCore.DependencyInjection;
+using EricksonLopez.Concurrency.AspNetCore.Models;
+using EricksonLopez.Concurrency.Dapper;
+using EricksonLopez.Concurrency.Dapper.DependencyInjection;
+using EricksonLopez.Concurrency.DependencyInjection;
+using EricksonLopez.Concurrency.Mediator;
+using EricksonLopez.Concurrency.Mediator.DependencyInjection;
+using EricksonLopez.Concurrency.PostgreSql;
+using EricksonLopez.Mediator;
+using EricksonLopez.Result;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+public sealed record UpdateLedgerCommand(
+    string AccountId,
+    decimal Amount,
+    ExpectedVersion Version) : IRequest<Result<bool>>, IConcurrencyAwareRequest
+{
+    ExpectedVersion? IConcurrencyAwareRequest.ExpectedVersion => Version;
+}
+
+public static class AotCompositionRoot
+{
+    public static ServiceProvider Configure()
+    {
+        var services = new ServiceCollection();
+        services.AddEricksonLopezConcurrency(options =>
+        {
+            options.MaxPooledLocks = 4096;
+            options.DefaultMaxAcquisitionTimeout = TimeSpan.FromSeconds(10);
+            options.DefaultMaxExecutionTimeout = TimeSpan.FromSeconds(30);
+        });
+        services.AddConcurrencyAspNetCore();
+        services.AddConcurrencyMediatorBehavior<UpdateLedgerCommand, Result<bool>>();
+        services.AddEricksonLopezConcurrencyDapper();
+        return services.BuildServiceProvider();
+    }
+
+    public static string SerializeConflictAot(ConcurrencyConflict conflict)
+    {
+        ConcurrencyProblemDetails details = ConcurrencyProblemDetails.From(conflict, "/api/v1/ledger");
+        return JsonSerializer.Serialize(details, ConcurrencyProblemDetailsJsonContext.Default.ConcurrencyProblemDetails);
+    }
+
+    public static XminConcurrencyToken BindAndReadXmin(IDbDataParameter parameter, uint xminValue)
+    {
+        RowVersionTypeHandler.SetParameterValue(parameter, xminValue);
+        uint hydrated = RowVersionTypeHandler.ParseUInt32(parameter.Value!);
+        return RowVersionTypeHandler.ParseXminToken((long)hydrated);
+    }
+}
+```
+
+### Explanation
+1. `AddConcurrencyAspNetCore()` prepends `ConcurrencyProblemDetailsJsonContext.Default` into ASP.NET Core's `TypeInfoResolverChain` for zero-reflection RFC 7807 JSON emission.
+2. `AddConcurrencyMediatorBehavior<UpdateLedgerCommand, Result<bool>>()` statically roots the generic specialization required by Native AOT when `TResponse` is a struct (`Result<bool>`).
+3. `AddEricksonLopezConcurrencyDapper()` removes Dapper's default `uint`/`uint?` type maps and installs `UInt32BigIntTypeHandler.Instance`, while `RowVersionTypeHandler` maps `uint` / `XminConcurrencyToken` to `DbType.Int64` with checked overflow validation.
+
+### Best Practices
+- Prefer `AddConcurrencyMediatorBehavior<TRequest, TResponse>()` for every command returning `Result` or `Result<T>` under `<PublishAot>true</PublishAot>`.
+- Tune `ConcurrencyOptions.MaxPooledLocks` (default `4096`) to bound memory after transient high-cardinality entity bursts.
+
+### Common Pitfalls
+- Passing `ExpectedVersion.Any` to `ExecuteOptimisticAsync`, which throws `ArgumentException` to enforce fail-closed optimistic SQL updates.
+- Binding raw `uint` parameters directly to Npgsql without `RowVersionTypeHandler` or `UInt32BigIntTypeHandler`.
 

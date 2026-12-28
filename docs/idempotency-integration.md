@@ -3,13 +3,13 @@
 ## 1. Responsibility Separation
 
 ```mermaid
-graph TD
-    subgraph Request Pipeline
-        Req[Incoming Request] --> IdemCheck{EricksonLopez.Idempotency<br/>Is duplicate request?}
-        IdemCheck -- Yes --> Cached[Return Cached Result]
-        IdemCheck -- No --> ConcCheck{EricksonLopez.Concurrency<br/>Is state version fresh?}
-        ConcCheck -- Stale --> ConflictErr[Return Result.Conflict]
-        ConcCheck -- Fresh --> Trans[EricksonLopez.Transactions<br/>Execute atomic Unit of Work]
+flowchart TD
+    subgraph Pipeline ["Request Pipeline"]
+        Req["Incoming Request"] --> IdemCheck{"EricksonLopez.Idempotency: Is duplicate request?"}
+        IdemCheck -- "Yes" --> Cached["Return Cached Result"]
+        IdemCheck -- "No" --> ConcCheck{"EricksonLopez.Concurrency: Is state version fresh?"}
+        ConcCheck -- "Stale" --> ConflictErr["Return Result.Conflict"]
+        ConcCheck -- "Fresh" --> Trans["EricksonLopez.Transaction: Execute atomic Unit of Work"]
     end
 ```
 

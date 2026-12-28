@@ -32,6 +32,10 @@ public class TokenAllocationBenchmarks
         return ExpectedVersion.Specific(1234567890L);
     }
 
+    /// <summary>
+    /// Attempts to parse a character span into a strongly-typed concurrency version.
+    /// </summary>
+    /// <returns><see langword="true"/> if the span was successfully parsed; otherwise, <see langword="false"/>.</returns>
     [Benchmark]
     public bool TryParseSpanVersion()
     {
@@ -39,18 +43,30 @@ public class TokenAllocationBenchmarks
         return ConcurrencyVersion.TryParse(span, null, out _);
     }
 
+    /// <summary>
+    /// Attempts to parse a string representation into a strongly-typed concurrency version.
+    /// </summary>
+    /// <returns><see langword="true"/> if the string was successfully parsed; otherwise, <see langword="false"/>.</returns>
     [Benchmark]
     public bool TryParseStringVersion()
     {
         return ConcurrencyVersion.TryParse(VersionString, null, out _);
     }
 
+    /// <summary>
+    /// Formats the concurrency version instance into its string representation.
+    /// </summary>
+    /// <returns>The string representation of the concurrency version.</returns>
     [Benchmark]
     public string FormatVersionToString()
     {
         return _version.ToString();
     }
 
+    /// <summary>
+    /// Determines whether two concurrency token instances are equal by value.
+    /// </summary>
+    /// <returns><see langword="true"/> if both tokens have identical values and types; otherwise, <see langword="false"/>.</returns>
     [Benchmark]
     public bool CompareTokensValueEquality()
     {
@@ -58,6 +74,10 @@ public class TokenAllocationBenchmarks
         return _token == other;
     }
 
+    /// <summary>
+    /// Determines whether the expected version matches the actual version instance.
+    /// </summary>
+    /// <returns><see langword="true"/> if the expected version matches the actual version; otherwise, <see langword="false"/>.</returns>
     [Benchmark]
     public bool CheckExpectedMatchesActual()
     {

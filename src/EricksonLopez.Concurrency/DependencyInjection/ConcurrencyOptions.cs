@@ -53,7 +53,8 @@ public sealed class ConcurrencyOptions
     /// Gets or sets the default maximum time to wait when acquiring an optimistic in-memory lock.
     /// </summary>
     /// <remarks>
-    /// The default value is 10 seconds. If a lock cannot be acquired within this time, a <see cref="TimeoutException"/> is thrown to prevent deadlocks.
+    /// The default value is 10 seconds (<see cref="TimeSpan.FromSeconds(double)"/> with <c>10</c>). Must be non-negative or equal to <see cref="System.Threading.Timeout.InfiniteTimeSpan"/>; otherwise, <see cref="Controllers.ConcurrencyController"/> throws <see cref="ConcurrencyConfigurationException"/>.
+    /// If a lock cannot be acquired within this time, a <see cref="TimeoutException"/> is thrown to prevent deadlocks.
     /// </remarks>
     public TimeSpan DefaultMaxAcquisitionTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
@@ -61,7 +62,8 @@ public sealed class ConcurrencyOptions
     /// Gets or sets the default maximum time a mutation delegate is allowed to execute while holding the in-memory lock.
     /// </summary>
     /// <remarks>
-    /// The default value is 30 seconds. If the delegate execution exceeds this time, the provided cancellation token will be cancelled to prevent thread-pool starvation.
+    /// The default value is 30 seconds (<see cref="TimeSpan.FromSeconds(double)"/> with <c>30</c>). Must be non-negative or equal to <see cref="System.Threading.Timeout.InfiniteTimeSpan"/>; otherwise, <see cref="Controllers.ConcurrencyController"/> throws <see cref="ConcurrencyConfigurationException"/>.
+    /// If the delegate execution exceeds this time, the provided cancellation token is cancelled and a <see cref="TimeoutException"/> is thrown.
     /// </remarks>
     public TimeSpan DefaultMaxExecutionTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
@@ -77,8 +79,17 @@ public sealed class ConcurrencyOptions
     /// Gets or sets the number of stripes (partitions) used by the concurrency controller to shard internal locks.
     /// </summary>
     /// <remarks>
-    /// The default value is calculated as <see cref="Environment.ProcessorCount"/> * 8, with a minimum of 256. 
-    /// Higher values reduce false-sharing contention in highly concurrent systems at the cost of slight memory overhead.
+    /// The default value is calculated as <see cref="Environment.ProcessorCount"/> * 8, with a minimum of <c>256</c> stripes.
+    /// Values less than <c>1</c> are clamped to <c>1</c>. Higher values reduce false-sharing contention at the cost of slight memory overhead.
     /// </remarks>
     public int StripeCount { get; set; } = CalculateDefaultStripeCount(Environment.ProcessorCount);
+
+    /// <summary>
+    /// Gets or sets the maximum number of idle per-entity <c>SemaphoreSlim</c> instances retained in the internal lock pool after high-cardinality bursts.
+    /// </summary>
+    /// <remarks>
+    /// The default value is <c>4096</c> pooled lock instances. Negative values are clamped to <c>0</c>, disabling pooling.
+    /// Surplus lock instances above this capacity are disposed immediately upon release to prevent unbounded memory retention.
+    /// </remarks>
+    public int MaxPooledLocks { get; set; } = 4096;
 }

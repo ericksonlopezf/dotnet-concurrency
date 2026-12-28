@@ -38,7 +38,7 @@ builder.Services.AddConcurrencyMediatorBehavior();
 ## 4. Basic Domain Example
 
 ```csharp
-public sealed class BankAccount : IVersionedEntity
+public sealed class BankAccount : IMutableVersionedEntity
 {
     public string Id { get; init; } = string.Empty;
     public decimal Balance { get; set; }

@@ -1,6 +1,6 @@
 # Testing & Concurrency Verification
 
-`EricksonLopez.Concurrency` provides first-class testing utilities and mock-free test doubles in `EricksonLopez.Concurrency.Testing` to make unit testing domain handlers effortless and reliable.
+`EricksonLopez.Concurrency` provides testing utilities and mock-free test doubles in `EricksonLopez.Concurrency.Testing` for deterministic unit testing of domain handlers without external database setup.
 
 ---
 
@@ -10,7 +10,7 @@
 |---|---|---|
 | `EricksonLopez.Concurrency.Testing` | Testing framework | `FakeConcurrencyController`, `ConcurrencyConflictBuilder` |
 | `UnitTests` | In-memory invariants & components | Version comparisons, token formatting, CAS transitions, resolver behaviors, result mapping |
-| `ArchitectureTests` | NetArchTest rules | Layer isolation, zero database driver references in Domain/Application |
+| `ArchitectureTests` | BCL `System.Reflection` rules | Layer isolation, zero database driver references in Domain/Application |
 | `IntegrationTests` | High concurrency & real storage | Concurrent writers competing for 1 entity, SQLite Dapper updates, multi-tenant isolation |
 | `Benchmarks` | BenchmarkDotNet harness | Allocation profiles, throughput, comparison microbenchmarks |
 
@@ -71,7 +71,7 @@ public async Task Handle_ShouldReportConflict_WhenVersionMismatchOccurs()
     var result = await handler.Handle(command, CancellationToken.None);
 
     Assert.True(result.IsFailure);
-    Assert.Equal("VersionMismatch", result.Error.Code);
+    Assert.Equal(ConcurrencyErrors.VersionMismatchCode, result.Error.Code); // "Concurrency.VersionMismatch"
 }
 ```
 

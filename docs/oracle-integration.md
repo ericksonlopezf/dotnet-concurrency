@@ -32,12 +32,17 @@ Console.WriteLine(token.Value); // "1024567890"
 ## 2. Locking Extensions
 
 ```csharp
-string sql = "SELECT * FROM orders WHERE id = @Id;".WithOracleLock(OracleLockMode.ForUpdateNowait);
-// Output: "SELECT * FROM orders WHERE id = @Id FOR UPDATE NOWAIT;"
+string sql = "SELECT * FROM orders WHERE id = :Id".WithOracleLock(OracleLockMode.ForUpdateNowait);
+// Output: "SELECT * FROM orders WHERE id = :Id FOR UPDATE NOWAIT"
 
-string sqlWait = "SELECT * FROM orders WHERE id = @Id;".WithOracleLockWait(10);
-// Output: "SELECT * FROM orders WHERE id = @Id FOR UPDATE WAIT 10;"
+string sqlWait = "SELECT * FROM orders WHERE id = :Id".WithOracleLockWait(10);
+// Output: "SELECT * FROM orders WHERE id = :Id FOR UPDATE WAIT 10"
 ```
+
+> **Important Oracle SQL Notes**:
+> - ODP.NET (`Oracle.ManagedDataAccess.Core`) rejects trailing semicolons (`;`) on single DML/SELECT statements (`ORA-00911`) and uses `:Param` bind variable prefixes rather than `@Param`. `OracleLockExtensions` omits trailing semicolons automatically, whereas `OptimisticUpdateBuilder.BuildVersionedUpdate` emits `@Param` and trailing `;` (use hand-authored `:Param` SQL without `;` when calling `ExecuteOptimisticAsync` against Oracle).
+> - `ORA_ROWSCN` advances only upon transaction `COMMIT` (not uncommitted intra-transaction `UPDATE`s) and requires tables created with `ROWDEPENDENCIES`.
+> - Cross-type `OracleRowScnToken.Equals(IConcurrencyToken?)` compares `Value` strings directly (`StringComparison.Ordinal`) without checking `TokenKind`.
 
 ---
 
@@ -47,16 +52,17 @@ string sqlWait = "SELECT * FROM orders WHERE id = @Id;".WithOracleLockWait(10);
 
 | ORA Code | Condition | Classification |
 |---|---|---|
-| `ORA-00060` | Deadlock detected while waiting for resource | `Deadlock` (Transient) |
-| `ORA-00054` | Resource busy and acquire with NOWAIT specified | `LockNotAvailable` (Non-transient) |
-| `ORA-08177` | Cannot serialize access for this transaction | `SerializationFailure` (Transient) |
-| `ORA-00001` | Unique constraint violated | `UniqueViolation` (Permanent) |
-| `ORA-03113`, `ORA-12170` | End-of-file on communication channel / Connect timeout | Transient Connection Drop |
+| `ORA-00060` | Deadlock detected while waiting for resource | `Deadlock` (`Transient`) |
+| `ORA-00054`, `ORA-30006` | Resource busy (`NOWAIT` or `WAIT n` timeout expired) | `LockUnavailable` (`Transient`) |
+| `ORA-08177` | Cannot serialize access for this transaction | `SerializationFailure` (`Transient`) |
+| `ORA-00001` | Unique constraint violated | `AlreadyExists` (`StaleState`) |
+| `ORA-03113`, `ORA-12170` | End-of-file on communication channel / Connect timeout | Transient Connection Drop (`IsTransient == true`) |
 
 ---
 
 ## 4. Dependency Injection
 
 ```csharp
+// Optional composition-root marker (OracleConcurrencyErrorClassifier is stateless/static)
 builder.Services.AddEricksonLopezConcurrencyOracle();
 ```

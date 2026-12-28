@@ -11,69 +11,36 @@ namespace EricksonLopez.Concurrency.Sqlite;
 /// </summary>
 public static class SqliteConcurrencyErrorClassifier
 {
-    private const int SqliteBusy = 5;         // SQLITE_BUSY: The database file is locked
-    private const int SqliteLocked = 6;       // SQLITE_LOCKED: A table in the database is locked
-    private const int SqliteConstraint = 19;  // SQLITE_CONSTRAINT: Constraint violation (unique, etc.)
+    private const int SqliteBusy = 5;                       // SQLITE_BUSY: The database file is locked
+    private const int SqliteLocked = 6;                     // SQLITE_LOCKED: A table in the database is locked
+    private const int SqliteConstraint = 19;                // SQLITE_CONSTRAINT: Primary constraint code
+    private const int SqliteConstraintPrimaryKey = 1555;    // SQLITE_CONSTRAINT_PRIMARYKEY
+    private const int SqliteConstraintUnique = 2067;        // SQLITE_CONSTRAINT_UNIQUE
+    private const int SqliteConstraintRowId = 2579;         // SQLITE_CONSTRAINT_ROWID
 
     /// <summary>
     /// Determines whether the specified exception represents a SQLite busy condition (Error 5).
     /// </summary>
     /// <param name="exception">The exception to inspect.</param>
     /// <returns><see langword="true"/> if the database is busy; otherwise, <see langword="false"/>.</returns>
-    public static bool IsBusy(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        if (exception is SqliteException sqlEx && sqlEx.SqliteErrorCode == SqliteBusy)
-        {
-            return true;
-        }
-
-        return exception.InnerException is not null && IsBusy(exception.InnerException);
-    }
+    public static bool IsBusy(Exception? exception) =>
+        MatchesException(exception, static ex => ex.SqliteErrorCode == SqliteBusy);
 
     /// <summary>
     /// Determines whether the specified exception represents a SQLite table locked condition (Error 6).
     /// </summary>
     /// <param name="exception">The exception to inspect.</param>
     /// <returns><see langword="true"/> if the table is locked; otherwise, <see langword="false"/>.</returns>
-    public static bool IsLocked(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        if (exception is SqliteException sqlEx && sqlEx.SqliteErrorCode == SqliteLocked)
-        {
-            return true;
-        }
-
-        return exception.InnerException is not null && IsLocked(exception.InnerException);
-    }
+    public static bool IsLocked(Exception? exception) =>
+        MatchesException(exception, static ex => ex.SqliteErrorCode == SqliteLocked);
 
     /// <summary>
-    /// Determines whether the specified exception represents a SQLite constraint violation (Error 19).
+    /// Determines whether the specified exception represents a SQLite uniqueness or primary-key constraint violation (Error 19 with uniqueness extended code).
     /// </summary>
     /// <param name="exception">The exception to inspect.</param>
-    /// <returns><see langword="true"/> if a constraint violation occurred; otherwise, <see langword="false"/>.</returns>
-    public static bool IsConstraintViolation(Exception? exception)
-    {
-        if (exception is null)
-        {
-            return false;
-        }
-
-        if (exception is SqliteException sqlEx && sqlEx.SqliteErrorCode == SqliteConstraint)
-        {
-            return true;
-        }
-
-        return exception.InnerException is not null && IsConstraintViolation(exception.InnerException);
-    }
+    /// <returns><see langword="true"/> if a uniqueness/primary-key constraint violation occurred; otherwise, <see langword="false"/>.</returns>
+    public static bool IsConstraintViolation(Exception? exception) =>
+        MatchesException(exception, IsUniquenessConstraint);
 
     /// <summary>
     /// Determines whether the specified exception represents a transient failure suitable for retry.
@@ -97,6 +64,19 @@ public static class SqliteConcurrencyErrorClassifier
             return true;
         }
 
+        if (exception is AggregateException aggregate)
+        {
+            foreach (Exception inner in aggregate.InnerExceptions)
+            {
+                if (IsTransient(inner))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         return exception.InnerException is not null && IsTransient(exception.InnerException);
     }
 
@@ -108,7 +88,7 @@ public static class SqliteConcurrencyErrorClassifier
     /// <param name="entityType">The type name of the entity involved.</param>
     /// <param name="operation">The operation name being executed.</param>
     /// <returns>A populated <see cref="ConcurrencyConflict"/> if recognized as a concurrency error; otherwise, <see langword="null"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
     public static ConcurrencyConflict? ToConcurrencyConflict(
         SqliteException exception,
         string entityId,
@@ -166,5 +146,63 @@ public static class SqliteConcurrencyErrorClassifier
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Translates an arbitrary <see cref="Exception"/> (including wrapped or <see cref="AggregateException"/> instances) into a structured <see cref="ConcurrencyConflict"/> if it contains a SQLite concurrency error.
+    /// </summary>
+    /// <param name="exception">The exception caught during database operations.</param>
+    /// <param name="entityId">The unique identifier of the entity involved.</param>
+    /// <param name="entityType">The type name of the entity involved.</param>
+    /// <param name="operation">The operation name being executed.</param>
+    /// <returns>A populated <see cref="ConcurrencyConflict"/> if recognized as a concurrency error; otherwise, <see langword="null"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
+    public static ConcurrencyConflict? ToConcurrencyConflict(
+        Exception exception,
+        string entityId,
+        string entityType,
+        string? operation = null)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        SqliteException? matched = FindSqliteException(
+            exception,
+            static ex => ex.SqliteErrorCode is SqliteBusy or SqliteLocked || IsUniquenessConstraint(ex));
+
+        return matched is not null ? ToConcurrencyConflict(matched, entityId, entityType, operation) : null;
+    }
+
+    private static bool IsUniquenessConstraint(SqliteException ex) =>
+        ex.SqliteErrorCode == SqliteConstraint &&
+        ex.SqliteExtendedErrorCode is SqliteConstraint or SqliteConstraintPrimaryKey or SqliteConstraintUnique or SqliteConstraintRowId;
+
+    private static bool MatchesException(Exception? exception, Func<SqliteException, bool> predicate) =>
+        FindSqliteException(exception, predicate) is not null;
+
+    private static SqliteException? FindSqliteException(Exception? exception, Func<SqliteException, bool> predicate)
+    {
+        if (exception is null)
+        {
+            return null;
+        }
+
+        if (exception is SqliteException sqlEx && predicate(sqlEx))
+        {
+            return sqlEx;
+        }
+
+        if (exception is AggregateException aggregate)
+        {
+            foreach (Exception inner in aggregate.InnerExceptions)
+            {
+                SqliteException? found = FindSqliteException(inner, predicate);
+                if (found is not null)
+                {
+                    return found;
+                }
+            }
+        }
+
+        return FindSqliteException(exception.InnerException, predicate);
     }
 }

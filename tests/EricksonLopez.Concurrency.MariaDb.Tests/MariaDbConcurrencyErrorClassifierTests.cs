@@ -225,5 +225,20 @@ public sealed class MariaDbConcurrencyErrorClassifierTests
         ConcurrencyConflict? conflict = MariaDbConcurrencyErrorClassifier.ToConcurrencyConflict(ex, "user_1", "User");
 
         conflict.Should().BeNull();
+
+        Action nullWrapped = () => MariaDbConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)null!, "u1", "User");
+        nullWrapped.Should().Throw<ArgumentNullException>();
+
+        foreach (int code in new[] { 1213, 1205, 3572, 1062 })
+        {
+            var aggCode = new AggregateException(new InvalidOperationException("first"), CreateMySqlException(code, "err"));
+            MariaDbConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)aggCode, "u1", "User").Should().NotBeNull();
+        }
+
+        MariaDbConcurrencyErrorClassifier.IsLockTimeout(CreateMySqlException(3572, "nowait")).Should().BeTrue();
+        MariaDbConcurrencyErrorClassifier.IsTransient(new AggregateException(new InvalidOperationException("first"), new TimeoutException())).Should().BeTrue();
+        var aggSyntax = new AggregateException(new InvalidOperationException("first"), CreateMySqlException(1064, "syntax"));
+        MariaDbConcurrencyErrorClassifier.IsTransient(aggSyntax).Should().BeFalse();
+        MariaDbConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)aggSyntax, "u1", "User").Should().BeNull();
     }
 }

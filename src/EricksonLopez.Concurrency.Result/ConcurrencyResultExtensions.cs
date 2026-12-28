@@ -74,20 +74,29 @@ public static class ConcurrencyResultExtensions
     /// <param name="entityId">The unique identifier of the target entity.</param>
     /// <param name="entityType">The type name of the target entity.</param>
     /// <param name="expectedVersion">The expected version constraint used in the query.</param>
-    /// <returns>A successful <see cref="ResultInstance"/> if <paramref name="rowsAffected"/> is greater than zero; otherwise, a structured conflict failure.</returns>
+    /// <returns>A successful <see cref="ResultInstance"/> if <paramref name="rowsAffected"/> is <c>1</c>; a structured conflict failure if <c>0</c>.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="rowsAffected"/> is negative (for example, under SQL Server <c>SET NOCOUNT ON</c>) or greater than <c>1</c>.</exception>
     public static ResultInstance FromRowsAffected(
         int rowsAffected,
         string entityId,
         string entityType,
         ExpectedVersion expectedVersion)
     {
-        if (rowsAffected > 0)
+        if (rowsAffected == 1)
         {
             return ResultInstance.Success();
         }
 
-        Error error = ConcurrencyErrors.VersionMismatch(entityId, entityType, expectedVersion);
-        return ResultInstance.Failure(error);
+        if (rowsAffected == 0)
+        {
+            Error error = ConcurrencyErrors.VersionMismatch(entityId, entityType, expectedVersion);
+            return ResultInstance.Failure(error);
+        }
+
+        string noCountHint = rowsAffected < 0
+            ? " Ensure SET NOCOUNT OFF is active because optimistic row-count verification requires exact affected row counts."
+            : string.Empty;
+        throw new InvalidOperationException($"Optimistic update affected {rowsAffected} rows for entity '{entityId}' of type '{entityType}'. Expected exactly 1 row.{noCountHint}");
     }
 
     /// <summary>
@@ -98,8 +107,9 @@ public static class ConcurrencyResultExtensions
     /// <param name="entity">The entity instance to return upon success.</param>
     /// <param name="entityId">The unique identifier of the target entity.</param>
     /// <param name="expectedVersion">The expected version constraint used in the query.</param>
-    /// <returns>A successful result containing the entity if <paramref name="rowsAffected"/> is greater than zero; otherwise, a structured conflict failure.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="entity"/> is <see langword="null"/></exception>
+    /// <returns>A successful result containing the entity if <paramref name="rowsAffected"/> is <c>1</c>; a structured conflict failure if <c>0</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="entity"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="rowsAffected"/> is negative (for example, under SQL Server <c>SET NOCOUNT ON</c>) or greater than <c>1</c>.</exception>
     public static Result<TEntity> FromRowsAffected<TEntity>(
         int rowsAffected,
         TEntity entity,
@@ -109,12 +119,20 @@ public static class ConcurrencyResultExtensions
     {
         ArgumentNullException.ThrowIfNull(entity);
 
-        if (rowsAffected > 0)
+        if (rowsAffected == 1)
         {
             return Result<TEntity>.Success(entity);
         }
 
-        Error error = ConcurrencyErrors.VersionMismatch(entityId, typeof(TEntity).Name, expectedVersion);
-        return Result<TEntity>.Failure(error);
+        if (rowsAffected == 0)
+        {
+            Error error = ConcurrencyErrors.VersionMismatch(entityId, typeof(TEntity).Name, expectedVersion);
+            return Result<TEntity>.Failure(error);
+        }
+
+        string noCountHint = rowsAffected < 0
+            ? " Ensure SET NOCOUNT OFF is active because optimistic row-count verification requires exact affected row counts."
+            : string.Empty;
+        throw new InvalidOperationException($"Optimistic update affected {rowsAffected} rows for entity '{entityId}' of type '{typeof(TEntity).Name}'. Expected exactly 1 row.{noCountHint}");
     }
 }

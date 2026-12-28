@@ -8,7 +8,7 @@ namespace EricksonLopez.Concurrency.Abstractions;
 /// Represents an optimistic expectation of an entity's version before applying modifications.
 /// </summary>
 /// <remarks>
-/// <para><strong>Important:</strong> The default value <c>default(ExpectedVersion)</c> evaluates to <see cref="ExpectedVersionKind.Specific"/> with a version of <c>0</c>. It does <strong>not</strong> mean "Any" version. To disable version checks, explicitly use <see cref="Any"/>.</para>
+/// <para>Important: The default value <c>default(ExpectedVersion)</c> evaluates to <see cref="ExpectedVersionKind.Specific"/> with a version of <c>0</c>. It does not mean "Any" version; to disable version checks, explicitly use <see cref="Any"/>.</para>
 /// </remarks>
 public readonly record struct ExpectedVersion : IComparable<ExpectedVersion>, IComparable
 {
@@ -48,6 +48,7 @@ public readonly record struct ExpectedVersion : IComparable<ExpectedVersion>, IC
     /// </summary>
     /// <param name="version">The exact expected 64-bit integer version value.</param>
     /// <returns>A new <see cref="ExpectedVersion"/> configured with <see cref="ExpectedVersionKind.Specific"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="version"/> is less than 0.</exception>
     public static ExpectedVersion Specific(long version) => new(version, ExpectedVersionKind.Specific);
 
     /// <summary>
@@ -83,6 +84,7 @@ public readonly record struct ExpectedVersion : IComparable<ExpectedVersion>, IC
     /// </summary>
     /// <param name="value">The specific 64-bit integer version value to convert.</param>
     /// <returns>A new <see cref="ExpectedVersion"/> configured with <see cref="ExpectedVersionKind.Specific"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 0.</exception>
     public static implicit operator ExpectedVersion(long value) => Specific(value);
 
     /// <inheritdoc />
@@ -98,7 +100,7 @@ public readonly record struct ExpectedVersion : IComparable<ExpectedVersion>, IC
     }
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="ExpectedVersion"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="ExpectedVersion"/>.</exception>
     public int CompareTo(object? obj)
     {
         if (obj is null)

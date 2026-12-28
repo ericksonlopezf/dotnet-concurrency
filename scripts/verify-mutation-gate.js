@@ -10,19 +10,22 @@ const MAX_REPORT_AGE_DAYS = 7;
  * @returns {{ high: number, low: number, break: number }}
  */
 function loadThresholds(rootDir = process.cwd()) {
-  try {
-    const configPath = path.join(rootDir, 'stryker-config.json');
-    if (fs.existsSync(configPath)) {
-      const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      const thresholds = config['stryker-config']?.thresholds || config.thresholds || {};
-      return {
-        high: thresholds.high ?? 100,
-        low: thresholds.low ?? 98,
-        break: thresholds.break ?? 95,
-      };
+  const candidates = ['stryker-config.json', 'stryker-core-config.json'];
+  for (const fileName of candidates) {
+    try {
+      const configPath = path.join(rootDir, fileName);
+      if (fs.existsSync(configPath)) {
+        const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        const thresholds = config['stryker-config']?.thresholds || config.thresholds || {};
+        return {
+          high: thresholds.high ?? 100,
+          low: thresholds.low ?? 98,
+          break: thresholds.break ?? 95,
+        };
+      }
+    } catch (err) {
+      console.warn(`[WARN] Could not load ${fileName}, trying fallback (100/98/95): ${err.message}`);
     }
-  } catch (err) {
-    console.warn(`[WARN] Could not load stryker-config.json, using defaults (100/98/95): ${err.message}`);
   }
   return { high: 100, low: 98, break: 95 };
 }
@@ -160,8 +163,7 @@ async function verifyMutationGate({ github, context, core }) {
       });
 
       const runs = runsResp.data.workflow_runs || [];
-      const successfulRun = runs.find(r => r.conclusion === 'success');
-      const selectedRun = successfulRun || runs[0];
+      const selectedRun = runs[0];
 
       if (selectedRun) {
         evaluatedCommit = selectedRun.head_sha;
@@ -236,7 +238,9 @@ async function verifyMutationGate({ github, context, core }) {
         console.log(`[INFO] 🔄 ${triggerReason}. Fresh Stryker execution required.`);
       }
     } catch (err) {
-      console.warn(`[WARN] Could not compare commits for code drift analysis: ${err.message}`);
+      needsStryker = true;
+      triggerReason = `Condition 3 (Code Drift Verification Error): Could not compare commits (${err.message})`;
+      console.warn(`[WARN] ${triggerReason}. Failing closed and requiring fresh Stryker execution.`);
     }
   }
 

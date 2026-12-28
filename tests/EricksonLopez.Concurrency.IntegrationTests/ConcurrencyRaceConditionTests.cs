@@ -53,8 +53,10 @@ public sealed class ConcurrencyRaceConditionTests
         int successes = outcomes.Count(o => o.IsSuccess);
         int conflicts = outcomes.Count(o => o.IsConflict);
 
-        successes.Should().BeGreaterThanOrEqualTo(1);
-        conflicts.Should().Be(writerCount - successes);
+        successes.Should().Be(1);
+        conflicts.Should().Be(writerCount - 1);
+        account.Balance.Should().Be(1010m);
+        account.Version.Should().Be(11);
     }
 
     [Fact]

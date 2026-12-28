@@ -172,5 +172,33 @@ public sealed class SqliteConcurrencyErrorClassifierTests
         ConcurrencyConflict? conflict = SqliteConcurrencyErrorClassifier.ToConcurrencyConflict(ex, "user_1", "User");
 
         conflict.Should().BeNull();
+
+        // Check / NotNull / ForeignKey extended error codes (275, 1299, 787) must NOT be classified as AlreadyExists
+        var checkEx = new SqliteException("CHECK constraint failed", 19, 275);
+        SqliteConcurrencyErrorClassifier.IsConstraintViolation(checkEx).Should().BeFalse();
+        SqliteConcurrencyErrorClassifier.ToConcurrencyConflict(checkEx, "u1", "User").Should().BeNull();
+
+        var uniqueExtEx = new SqliteException("UNIQUE constraint failed", 19, 2067);
+        SqliteConcurrencyErrorClassifier.IsConstraintViolation(uniqueExtEx).Should().BeTrue();
+
+        var pkExtEx = new SqliteException("PRIMARY KEY constraint failed", 19, 1555);
+        SqliteConcurrencyErrorClassifier.IsConstraintViolation(pkExtEx).Should().BeTrue();
+
+        var rowidExtEx = new SqliteException("ROWID constraint failed", 19, 2579);
+        SqliteConcurrencyErrorClassifier.IsConstraintViolation(rowidExtEx).Should().BeTrue();
+
+        // Wrapped Exception & AggregateException overloads
+        var aggBusy = new AggregateException(new InvalidOperationException("inner"), new SqliteException("busy", 5));
+        SqliteConcurrencyErrorClassifier.IsBusy(aggBusy).Should().BeTrue();
+        ConcurrencyConflict? wrappedConflict = SqliteConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)aggBusy, "u1", "User");
+        wrappedConflict.Should().NotBeNull();
+        wrappedConflict!.ConflictType.Should().Be(ConcurrencyConflictType.LockUnavailable);
+
+        SqliteConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)new InvalidOperationException("non-sqlite"), "u1", "User").Should().BeNull();
+        Action nullWrapped = () => SqliteConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)null!, "u1", "User");
+        nullWrapped.Should().Throw<ArgumentNullException>();
+
+        SqliteConcurrencyErrorClassifier.IsTransient(new AggregateException(new InvalidOperationException("first"), new TimeoutException())).Should().BeTrue();
+        SqliteConcurrencyErrorClassifier.IsTransient(new AggregateException(new InvalidOperationException("first"), new ArgumentException("second"))).Should().BeFalse();
     }
 }

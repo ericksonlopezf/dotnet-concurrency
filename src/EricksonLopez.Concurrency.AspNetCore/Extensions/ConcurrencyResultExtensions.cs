@@ -17,7 +17,7 @@ public static class ConcurrencyResultExtensions
     /// <param name="conflict">The conflict descriptor.</param>
     /// <param name="instance">The optional request URI path.</param>
     /// <returns>A new <see cref="IResult"/> configured with the conflict details.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="resultExtensions"/> or <paramref name="conflict"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="resultExtensions"/> or <paramref name="conflict"/> is <see langword="null"/>.</exception>
     public static IResult ConcurrencyConflict(
         this IResultExtensions resultExtensions,
         ConcurrencyConflict conflict,

@@ -21,14 +21,14 @@ public interface IConcurrencyConflictResolver<TEntity>
 
 ```mermaid
 graph TD
-    Conflict[Concurrency Conflict] --> Strategy{Resolution Strategy}
-    Strategy -->|Default / Strict| Reject[RejectConflictResolver]
-    Strategy -->|LWW Explicit| LWW[LastWriteWinsConflictResolver]
-    Strategy -->|Domain Merge| Merge[DelegateConflictResolver]
+    Conflict["Concurrency Conflict"] --> Strategy{"Resolution Strategy"}
+    Strategy -->|"Default / Strict"| Reject["RejectConflictResolver"]
+    Strategy -->|"LWW Explicit"| LWW["LastWriteWinsConflictResolver"]
+    Strategy -->|"Domain Merge"| Merge["DelegateConflictResolver"]
     
-    Reject --> ReturnReject[IsResolved: false, Abort operation]
-    LWW --> ReturnLWW[IsResolved: true, Overwrite with proposed]
-    Merge --> ReturnMerge[IsResolved: true, Apply three-way field merge]
+    Reject --> ReturnReject["IsResolved: false, Abort operation"]
+    LWW --> ReturnLWW["IsResolved: true, Overwrite with proposed"]
+    Merge --> ReturnMerge["IsResolved: true, Apply three-way field merge"]
 ```
 
 ### 1. Reject (`RejectConflictResolver<T>`)

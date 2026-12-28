@@ -181,6 +181,21 @@ public sealed class ConcurrencyOptionsAndDITests
         options.DefaultMaxExecutionTimeout.Should().Be(TimeSpan.FromSeconds(45));
         optionsWrapper.Value.ThrowOnUnresolvedConflict.Should().BeTrue();
         optionsWrapper.Value.DefaultMaxExecutionTimeout.Should().Be(TimeSpan.FromSeconds(45));
+
+        Action invalidAcq = () => _ = new ConcurrencyController(new ConcurrencyOptions { DefaultMaxAcquisitionTimeout = TimeSpan.FromMilliseconds(-5) });
+        invalidAcq.Should().Throw<ConcurrencyConfigurationException>()
+            .WithMessage("*DefaultMaxAcquisitionTimeout*");
+
+        Action invalidExec = () => _ = new ConcurrencyController(new ConcurrencyOptions { DefaultMaxExecutionTimeout = TimeSpan.FromMilliseconds(-5) });
+        invalidExec.Should().Throw<ConcurrencyConfigurationException>()
+            .WithMessage("*DefaultMaxExecutionTimeout*");
+
+        using var infiniteTimeouts = new ConcurrencyController(new ConcurrencyOptions
+        {
+            DefaultMaxAcquisitionTimeout = System.Threading.Timeout.InfiniteTimeSpan,
+            DefaultMaxExecutionTimeout = System.Threading.Timeout.InfiniteTimeSpan
+        });
+        infiniteTimeouts.Should().NotBeNull();
     }
 }
 

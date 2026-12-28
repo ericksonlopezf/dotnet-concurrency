@@ -219,5 +219,15 @@ public sealed class PostgreSqlConcurrencyErrorClassifierTests
         conflict.Operation.Should().Be("PostgreSqlOperation");
         conflict.Message.Should().Be("PostgreSQL unique constraint violation (SQLSTATE 23505) on 'User' with ID 'usr_10'.");
         conflict.Metadata.Should().ContainKey("sqlState").WhoseValue.Should().Be("23505");
+
+        var aggHit = new AggregateException(new InvalidOperationException("first"), new PostgresException("deadlock", "ERROR", "ERROR", "40P01"));
+        PostgreSqlConcurrencyErrorClassifier.IsDeadlock(aggHit).Should().BeTrue();
+        PostgreSqlConcurrencyErrorClassifier.IsTransient(aggHit).Should().BeTrue();
+        PostgreSqlConcurrencyErrorClassifier.ToConcurrencyConflict(aggHit, "u1", "User")!.ConflictType.Should().Be(ConcurrencyConflictType.Deadlock);
+
+        var aggMiss = new AggregateException(new InvalidOperationException("first"), new ArgumentException("second"));
+        PostgreSqlConcurrencyErrorClassifier.IsDeadlock(aggMiss).Should().BeFalse();
+        PostgreSqlConcurrencyErrorClassifier.IsTransient(aggMiss).Should().BeFalse();
+        PostgreSqlConcurrencyErrorClassifier.ToConcurrencyConflict(aggMiss, "u1", "User").Should().BeNull();
     }
 }

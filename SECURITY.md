@@ -6,8 +6,9 @@ We actively maintain and provide security updates for the current active release
 
 | Version | Supported Target Frameworks | Supported | Security Maintenance |
 |---|---|---|---|
-| **2.0.x** | `.NET 8.0`, `.NET 9.0`, `.NET 10.0` | ✅ Yes | Current Active Release |
-| **1.0.x** | `.NET 8.0`, `.NET 9.0`, `.NET 10.0` | ✅ Yes | Maintenance |
+| **3.0.x** *(Release Candidate on `main`)* | `.NET 10.0` (`net10.0`) | ✅ Yes | Current Release Candidate |
+| **2.0.x** *(Published NuGet Baseline)* | `.NET 8.0`, `.NET 9.0`, `.NET 10.0` | ✅ Yes | Maintenance |
+| **1.0.x** | `.NET 8.0`, `.NET 9.0`, `.NET 10.0` | ❌ No | End of Life |
 | `< 1.0.0` | Pre-release / Experimental | ❌ No | Deprecated |
 
 ---
@@ -49,6 +50,6 @@ If you discover a security vulnerability or suspect a concurrency flaw (such as 
 1. **Multi-Tenancy Isolation**:
    - When using `OptimisticUpdateBuilder.BuildVersionedUpdate`, the `tenantColumn` and `tenantParam` must ALWAYS be supplied in multi-tenant environments to enforce tenant partition boundaries at the SQL level.
 2. **Parameterized SQL Queries**:
-   - `ConcurrencyDapperExtensions` strictly uses parameterized queries (`@Id`, `@ExpectedVersion`). Raw string concatenation of user input into SQL templates is strictly prohibited.
+   - `ConcurrencyDapperExtensions` strictly uses parameterized queries (`@Id`, `@ExpectedVersion`), and `OptimisticUpdateBuilder.BuildVersionedUpdate` validates identifier tokens (`tableName`, `idColumn`, `versionColumn`, `tenantColumn`). Callers **must** keep `setClauses` strictly parameterized (e.g., `"balance = @Balance"`) and never interpolate untrusted user strings into `setClauses`.
 3. **Compare-And-Swap Domain Isolation**:
    - `IConcurrencyController.ExecuteCasAsync` verifies version matches before applying the domain mutation delegate. Callers must ensure that the entity mutated inside the delegate does not expose mutable state to unmanaged external threads outside the CAS boundary.

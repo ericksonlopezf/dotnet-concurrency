@@ -6,6 +6,11 @@ namespace EricksonLopez.Concurrency.Abstractions;
 /// <summary>
 /// Represents an immutable, opaque concurrency token used to validate state consistency.
 /// </summary>
+/// <remarks>
+/// An uninitialized <see langword="default"/>(<see cref="ConcurrencyToken"/>) value has <see cref="Value"/> equal to
+/// <see cref="string.Empty"/>, <see cref="TokenKind"/> equal to <c>"None"</c>, and <see cref="IsEmpty"/> equal to <see langword="true"/>,
+/// matching <see cref="None"/>.
+/// </remarks>
 public readonly record struct ConcurrencyToken : IConcurrencyToken, IComparable<ConcurrencyToken>, IComparable
 {
     private readonly string? _value;
@@ -63,7 +68,7 @@ public readonly record struct ConcurrencyToken : IConcurrencyToken, IComparable<
     /// </summary>
     /// <param name="bytes">The byte array containing binary concurrency data (e.g., SQL rowversion).</param>
     /// <returns>A new <see cref="ConcurrencyToken"/> with hex-encoded string representation and kind "RowVersion".</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="bytes"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="bytes"/> is <see langword="null"/>.</exception>
     public static ConcurrencyToken From(byte[] bytes)
     {
         ArgumentNullException.ThrowIfNull(bytes);
@@ -112,7 +117,7 @@ public readonly record struct ConcurrencyToken : IConcurrencyToken, IComparable<
     }
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="ConcurrencyToken"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="ConcurrencyToken"/>.</exception>
     public int CompareTo(object? obj)
     {
         if (obj is null)

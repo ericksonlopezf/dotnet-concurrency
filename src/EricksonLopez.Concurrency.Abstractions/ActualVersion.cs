@@ -7,6 +7,10 @@ namespace EricksonLopez.Concurrency.Abstractions;
 /// <summary>
 /// Represents the actual version discovered during persistence or conflict inspection.
 /// </summary>
+/// <remarks>
+/// The uninitialized <see langword="default"/>(<see cref="ActualVersion"/>) value has <see cref="Exists"/> set to
+/// <see langword="false"/> and <see cref="Version"/> equal to <see cref="ConcurrencyVersion.None"/>, equivalent to <see cref="NotFound"/>.
+/// </remarks>
 public readonly record struct ActualVersion : IComparable<ActualVersion>, IComparable
 {
     /// <summary>
@@ -86,7 +90,7 @@ public readonly record struct ActualVersion : IComparable<ActualVersion>, ICompa
     }
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="ActualVersion"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not an instance of <see cref="ActualVersion"/>.</exception>
     public int CompareTo(object? obj)
     {
         if (obj is null)

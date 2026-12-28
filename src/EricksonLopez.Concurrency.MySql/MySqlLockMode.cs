@@ -8,22 +8,22 @@ namespace EricksonLopez.Concurrency.MySql;
 public enum MySqlLockMode
 {
     /// <summary>
-    /// Exclusive write lock (<c>FOR UPDATE</c>).
+    /// Specifies an exclusive write lock (<c>FOR UPDATE</c>).
     /// </summary>
     ForUpdate,
 
     /// <summary>
-    /// Exclusive write lock failing immediately if locked (<c>FOR UPDATE NOWAIT</c>).
+    /// Specifies an exclusive write lock that fails immediately if locked (<c>FOR UPDATE NOWAIT</c>).
     /// </summary>
     ForUpdateNowait,
 
     /// <summary>
-    /// Exclusive write lock skipping locked records (<c>FOR UPDATE SKIP LOCKED</c>).
+    /// Specifies an exclusive write lock that skips locked records (<c>FOR UPDATE SKIP LOCKED</c>).
     /// </summary>
     ForUpdateSkipLocked,
 
     /// <summary>
-    /// Shared read lock (<c>FOR SHARE</c>).
+    /// Specifies a shared read lock (<c>FOR SHARE</c>).
     /// </summary>
     ForShare
 }

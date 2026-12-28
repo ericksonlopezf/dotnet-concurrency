@@ -8,7 +8,7 @@ The `EricksonLopez.Concurrency.SqlServer` package provides native Microsoft SQL 
 
 ## 1. Concurrency Tokens: `ROWVERSION` / `TIMESTAMP`
 
-SQL Server provides an automatically incrementing 8-byte binary column type (`ROWVERSION` or legacy `TIMESTAMP`). `SqlServerRowVersionToken` wraps this binary sequence as a zero-allocation `readonly struct`.
+SQL Server provides an automatically incrementing 8-byte binary column type (`ROWVERSION` or legacy `TIMESTAMP`). `SqlServerRowVersionToken` wraps this binary sequence as an immutable `readonly struct` (creating a defensive `byte[]` clone and caching its uppercase hex `Value` string). Note that `default(SqlServerRowVersionToken).Equals(SqlServerRowVersionToken.None)` returns `false` (`null` buffer vs empty array), and cross-type `Equals(IConcurrencyToken?)` compares `Value` directly without checking `TokenKind`.
 
 ### Schema Example
 
@@ -54,15 +54,16 @@ Available hints:
 
 | Error Number | Condition | Classification |
 |---|---|---|
-| `1205` | Transaction deadlock | `Deadlock` (Transient) |
-| `3960`, `3961` | Snapshot isolation update conflict | `SerializationFailure` (Transient) |
-| `1222` | Lock request time-out period exceeded | `LockNotAvailable` (Non-transient) |
-| `2601`, `2627` | Cannot insert duplicate key / unique constraint | `UniqueViolation` (Permanent) |
+| `1205` | Transaction deadlock | `Deadlock` (`Transient`) |
+| `3960`, `3961` | Snapshot isolation update conflict | `SerializationFailure` (`Transient`) |
+| `1222` | Lock request time-out period exceeded | `LockUnavailable` (`Transient`) |
+| `2601`, `2627` | Cannot insert duplicate key / unique constraint | `AlreadyExists` (`StaleState`) |
 
 ---
 
 ## 4. Dependency Injection
 
 ```csharp
+// Optional composition-root marker (SqlServerErrorClassifier is stateless/static)
 builder.Services.AddEricksonLopezConcurrencySqlServer();
 ```

@@ -21,13 +21,15 @@ public sealed class DelegateConflictResolver<TEntity> : IConcurrencyConflictReso
     /// Initializes a new instance of the <see cref="DelegateConflictResolver{TEntity}"/> class with the specified reconciliation delegate.
     /// </summary>
     /// <param name="resolveDelegate">The custom asynchronous delegate used to reconcile conflicting entity states.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="resolveDelegate"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="resolveDelegate"/> is <see langword="null"/>.</exception>
     public DelegateConflictResolver(Func<TEntity, TEntity?, ConcurrencyConflict, CancellationToken, ValueTask<ConflictResolution<TEntity>>> resolveDelegate)
     {
         _resolveDelegate = resolveDelegate ?? throw new ArgumentNullException(nameof(resolveDelegate));
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException"><paramref name="proposedEntity"/> or <paramref name="conflict"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> has been canceled.</exception>
     public async ValueTask<ConflictResolution<TEntity>> ResolveAsync(
         TEntity proposedEntity,
         TEntity? currentDatabaseEntity,

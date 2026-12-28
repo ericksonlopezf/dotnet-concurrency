@@ -25,11 +25,12 @@ The following properties are configured in `Directory.Build.props` and apply to 
 
 ---
 
-## 2. Zero Reflection & Value-Type Optimistic Concurrency
+## 2. Zero Reflection & Package-Level Native AOT Matrix
 
-- `ConcurrencyVersion`, `ExpectedVersion`, `ActualVersion`, and dialect tokens (`XminConcurrencyToken`, `SqlServerRowVersionToken`, `OracleRowScnToken`) are implemented as zero-allocation `readonly struct` / `readonly record struct` value types.
-- No runtime reflection or dynamic code generation is used for version comparison, state verification, or CAS operations.
-- Interceptors and pipeline behaviors in `EricksonLopez.Concurrency.Mediator` use strongly typed delegate dispatching and struct-based behaviors.
+- `ConcurrencyVersion`, `ExpectedVersion`, `ActualVersion`, `ConcurrencyToken`, `XminConcurrencyToken`, and `OracleRowScnToken` are `readonly record struct` value types (`SqlServerRowVersionToken` is a `readonly struct` backed by a defensive `byte[]` copy and uppercase hex string).
+- `EricksonLopez.Concurrency.AspNetCore` includes a source-generated `ConcurrencyProblemDetailsJsonContext` (`[JsonSerializable(typeof(ConcurrencyProblemDetails))]`) registered automatically by `AddConcurrencyAspNetCore()` and used directly by `ConcurrencyConflictMiddleware` and `ConcurrencyConflictHttpResult`.
+- `EricksonLopez.Concurrency.Mediator` implements `ConcurrencyBehavior<TRequest, TResponse>` as a `sealed class` over `where TNext : struct, INext<TResponse>`. Under `PublishAot=true`, when `TResponse` is a value type such as `EricksonLopez.Result.Result<T>`, register the closed-generic overload `services.AddConcurrencyMediatorBehavior<TCommand, Result<TDto>>()` so the AOT compiler statically generates the native generic specialization.
+- **Third-Party Limitation (`EricksonLopez.Concurrency.Dapper`)**: `Dapper 2.1.x` relies on runtime `System.Reflection.Emit.DynamicMethod` and `Type.MakeGenericType` inside `SqlMapper`, which is incompatible with `PublishAot=true`. All other **12 packages** in the ecosystem compile and execute cleanly as a self-contained Native AOT binary in `EricksonLopez.Concurrency.AotSmokeTest`.
 
 ---
 

@@ -12,7 +12,8 @@ console.log('Running verify-mutation-gate unit tests...\n');
 
 // Test 1: loadThresholds defaults
 {
-  const thresholds = loadThresholds(__dirname);
+  const path = require('path');
+  const thresholds = loadThresholds(path.resolve(__dirname, '..'));
   assert.strictEqual(typeof thresholds.high, 'number');
   assert.strictEqual(typeof thresholds.low, 'number');
   assert.strictEqual(typeof thresholds.break, 'number');

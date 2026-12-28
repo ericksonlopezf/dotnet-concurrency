@@ -3,18 +3,18 @@
 namespace EricksonLopez.Concurrency.Abstractions;
 
 /// <summary>
-/// Classifies a concurrency conflict to guide higher-level resilience, retry, and operational decisions.
+/// Specifies the operational classification of a concurrency conflict to guide higher-level resilience, retry, and resolution decisions.
 /// </summary>
 public enum ConcurrencyConflictClassification : byte
 {
-    /// <summary>Transient database conflict (e.g. deadlock, serialization failure) that may succeed upon immediate transaction retry.</summary>
+    /// <summary>Specifies a transient database conflict (e.g., deadlock or serialization failure) that may succeed upon immediate transaction retry.</summary>
     Transient = 0,
-    /// <summary>Conflict that is safe to retry by reloading state and reapplying domain invariants.</summary>
+    /// <summary>Specifies a conflict that is safe to retry by reloading state and reapplying domain invariants.</summary>
     Retryable = 1,
-    /// <summary>Non-retryable state conflict that requires client interaction or manual resolution.</summary>
+    /// <summary>Specifies a non-retryable state conflict that requires client interaction or manual resolution.</summary>
     NonRetryable = 2,
-    /// <summary>Stale client state where the resource has significantly progressed.</summary>
+    /// <summary>Specifies stale client state where the resource has progressed beyond the caller's snapshot.</summary>
     StaleState = 3,
-    /// <summary>Fatal or corrupted concurrency condition.</summary>
+    /// <summary>Specifies a fatal or corrupted concurrency condition.</summary>
     Fatal = 4
 }

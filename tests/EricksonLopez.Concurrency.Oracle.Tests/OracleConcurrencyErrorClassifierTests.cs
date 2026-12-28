@@ -261,5 +261,32 @@ public sealed class OracleConcurrencyErrorClassifierTests
         ConcurrencyConflict? conflict = OracleConcurrencyErrorClassifier.ToConcurrencyConflict(ex, "user_1", "User");
 
         conflict.Should().BeNull();
+
+        OracleException waitTimeoutEx = CreateOracleException(30006, "ORA-30006: resource busy; acquire with WAIT timeout expired");
+        OracleConcurrencyErrorClassifier.IsResourceBusy(waitTimeoutEx).Should().BeTrue();
+        OracleConcurrencyErrorClassifier.IsTransient(waitTimeoutEx).Should().BeTrue();
+        ConcurrencyConflict? waitConflict = OracleConcurrencyErrorClassifier.ToConcurrencyConflict(waitTimeoutEx, "acc-1", "Account");
+        waitConflict.Should().NotBeNull();
+        waitConflict!.Message.Should().Contain("ORA-30006");
+
+        var agg = new AggregateException(new InvalidOperationException("other"), waitTimeoutEx);
+        ConcurrencyConflict? wrapped = OracleConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)agg, "acc-1", "Account");
+        wrapped.Should().NotBeNull();
+        wrapped!.ConflictType.Should().Be(ConcurrencyConflictType.LockUnavailable);
+
+        OracleConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)new InvalidOperationException("none"), "u1", "User").Should().BeNull();
+        Action nullWrapped = () => OracleConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)null!, "u1", "User");
+        nullWrapped.Should().Throw<ArgumentNullException>();
+
+        foreach (int code in new[] { 60, 54, 30006, 8177, 1 })
+        {
+            var aggCode = new AggregateException(new InvalidOperationException("first"), CreateOracleException(code, "err"));
+            OracleConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)aggCode, "u1", "User").Should().NotBeNull();
+        }
+
+        OracleConcurrencyErrorClassifier.IsTransient(new AggregateException(new InvalidOperationException("first"), new TimeoutException())).Should().BeTrue();
+        var aggSyntax = new AggregateException(new InvalidOperationException("first"), CreateOracleException(942, "no table"));
+        OracleConcurrencyErrorClassifier.IsTransient(aggSyntax).Should().BeFalse();
+        OracleConcurrencyErrorClassifier.ToConcurrencyConflict((Exception)aggSyntax, "u1", "User").Should().BeNull();
     }
 }

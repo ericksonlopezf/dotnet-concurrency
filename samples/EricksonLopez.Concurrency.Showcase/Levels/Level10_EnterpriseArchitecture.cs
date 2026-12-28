@@ -1,9 +1,11 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using EricksonLopez.Concurrency.Abstractions;
 using EricksonLopez.Concurrency.AspNetCore.Extensions;
+using EricksonLopez.Concurrency.AspNetCore.Middleware;
 using EricksonLopez.Concurrency.AspNetCore.Models;
 using EricksonLopez.Concurrency.Controllers;
 using EricksonLopez.Concurrency.Dapper;
@@ -18,28 +20,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace EricksonLopez.Concurrency.Showcase.Levels;
 
-/// <summary>
-/// Provides demonstrations of enterprise architectural patterns including CQRS, mediator pipelines, multi-tenancy, and test doubles.
-/// </summary>
-public static class Level10_EnterpriseArchitecture
+public sealed class Level10_EnterpriseArchitecture : ILevel
 {
-    /// <summary>
-    /// Executes the enterprise architecture demonstration.
-    /// </summary>
-    /// <remarks>
-    /// Cookbook: Level 10 — Enterprise Architecture.
-    /// Prerequisites: Level01-09.
-    /// Concepts: CQRS command dispatch, mediator pipeline behavior (observability only), multi-tenant SQL,
-    ///            test doubles, RFC 7807 ProblemDetails, ADR-001 architectural demarcation.
-    /// APIs: ConcurrencyBehavior&lt;TRequest,TResponse&gt;, IConcurrencyAwareRequest,
-    ///        OptimisticUpdateBuilder (multi-tenant overload), FakeConcurrencyController,
-    ///        ConcurrencyConflictBuilder, ConcurrencyProblemDetails.From(),
-    ///        HttpRequest.GetExpectedConcurrencyToken()/GetExpectedConcurrencyVersion(),
-    ///        HttpResponse.SetConcurrencyETag().
-    /// Complexity: Expert.
-    /// Next: Level11_ComprehensiveApiCoverageDemo for exhaustive API surface verification.
-    /// </remarks>
-    /// <returns>A task representing the asynchronous operation.</returns>
+    public int LevelNumber => 10;
+
+    public string Title => "Enterprise Architecture (CQRS, Mediator & Multi-Tenancy)";
+
+    Task ILevel.RunAsync() => RunAsync();
     public static async Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
@@ -48,9 +35,7 @@ public static class Level10_EnterpriseArchitecture
         Console.WriteLine("===============================================================================");
         Console.ResetColor();
 
-        // -------------------------------------------------------------
         // 1. Enterprise Dependency Injection Configuration
-        // -------------------------------------------------------------
         var services = new ServiceCollection();
         services.AddEricksonLopezConcurrency();
 
@@ -60,9 +45,7 @@ public static class Level10_EnterpriseArchitecture
         var behavior = new ConcurrencyBehavior<TransferFundsCommand, Result<TransferResult>>();
         Console.WriteLine("[1] Pipeline Behavior ConcurrencyBehavior<TRequest, TResponse> instantiated with ActivitySource.");
 
-        // -------------------------------------------------------------
         // 2. Command Dispatch with Matching Optimistic Version (Success)
-        // -------------------------------------------------------------
         Console.WriteLine("\n[2] Processing TransferFundsCommand via ConcurrencyBehavior with ExpectedVersion=1:");
 
         var successCommand = new TransferFundsCommand(
@@ -81,9 +64,7 @@ public static class Level10_EnterpriseArchitecture
             Console.ResetColor();
         }
 
-        // -------------------------------------------------------------
         // 3. Command Dispatch with Stale Optimistic Version (Conflict)
-        // -------------------------------------------------------------
         Console.WriteLine("\n[3] Processing TransferFundsCommand with Stale ExpectedVersion=99 (Conflict):");
 
         var staleCommand = new TransferFundsCommand(
@@ -103,9 +84,7 @@ public static class Level10_EnterpriseArchitecture
             Console.ResetColor();
         }
 
-        // -------------------------------------------------------------
         // 4. Multi-Tenancy Isolation with OptimisticUpdateBuilder
-        // -------------------------------------------------------------
         Console.WriteLine("\n[4] Multi-Tenant Isolation via Dapper Optimistic Predicates:");
 
         string multiTenantSql = OptimisticUpdateBuilder.BuildVersionedUpdate(
@@ -120,9 +99,7 @@ public static class Level10_EnterpriseArchitecture
 
         Console.WriteLine($"    -> Generated SQL query:\n       {multiTenantSql}");
 
-        // -------------------------------------------------------------
         // 5. Test Double Framework: FakeConcurrencyController & ConcurrencyConflictBuilder
-        // -------------------------------------------------------------
         Console.WriteLine("\n[5] Unit Testing Harness (EricksonLopez.Concurrency.Testing):");
 
         var fakeController = new FakeConcurrencyController();
@@ -165,9 +142,7 @@ public static class Level10_EnterpriseArchitecture
             (a, ct) => ValueTask.FromResult(a));
         Console.WriteLine($"    -> WithConflictOnNextWrite(type,...): IsSuccess={queuedConflictResult.IsSuccess}, Conflict={queuedConflictResult.Conflict?.ConflictType}");
 
-        // -------------------------------------------------------------
         // 6. ASP.NET Core RFC 7807 ProblemDetails & HTTP Result Mapping
-        // -------------------------------------------------------------
         Console.WriteLine("\n[6] ASP.NET Core Integration (RFC 7807 ProblemDetails & HTTP Status 409):");
 
         if (simulatedConflict is not null)
@@ -179,11 +154,31 @@ public static class Level10_EnterpriseArchitecture
             Console.WriteLine($"    -> ConflictType:          {problemDetails.ConflictType}");
             Console.WriteLine($"    -> Classification:        {problemDetails.Classification}");
             Console.WriteLine($"    -> Instance Path:         {problemDetails.Instance}");
+
+            // Execute ConcurrencyConflictHttpResult & ConcurrencyConflictMiddleware against in-memory HttpContext
+            var httpContext = new DefaultHttpContext();
+            httpContext.Request.Path = "/api/v1/accounts/ACC-TEST-99";
+            httpContext.Request.Headers.IfMatch = "*";
+            ExpectedVersion? wildcardExists = httpContext.Request.GetExpectedConcurrencyVersion();
+            httpContext.Request.Headers.IfMatch = string.Empty;
+            httpContext.Request.Headers.IfNoneMatch = "*";
+            ExpectedVersion? wildcardNew = httpContext.Request.GetExpectedConcurrencyVersion();
+            httpContext.Response.Body = new MemoryStream();
+            httpContext.Response.SetConcurrencyETag(new ConcurrencyVersion(6), isWeak: false);
+            httpContext.Response.SetConcurrencyETag(6L, isWeak: true);
+            httpContext.Response.SetConcurrencyETag(ConcurrencyToken.From("tok-http-6", "String"), isWeak: true);
+            await Results.Extensions.ConcurrencyConflict(simulatedConflict, "/api/v1/accounts/ACC-TEST-99").ExecuteAsync(httpContext);
+            Console.WriteLine($"    -> HttpResult Status={httpContext.Response.StatusCode}, WildcardExists={wildcardExists}, WildcardNew={wildcardNew}, BodyBytes={httpContext.Response.Body.Length}");
+
+            var mwContext = new DefaultHttpContext();
+            mwContext.Request.Path = "/api/v1/accounts/ACC-TEST-99";
+            mwContext.Response.Body = new MemoryStream();
+            var conflictMiddleware = new ConcurrencyConflictMiddleware(_ => throw new ConcurrencyException(simulatedConflict));
+            await conflictMiddleware.InvokeAsync(mwContext);
+            Console.WriteLine($"    -> Middleware caught ConcurrencyException -> Status={mwContext.Response.StatusCode}, ETag={mwContext.Response.Headers.ETag}");
         }
 
-        // -------------------------------------------------------------
         // 7. Architectural Boundary Demarcation (ADR-001)
-        // -------------------------------------------------------------
         Console.WriteLine("\n[7] Architectural Demarcation (ADR-001):");
         Console.WriteLine(@"    - Concurrency is responsible for detecting and classifying conflicts (e.g., Transient vs NonRetryable).
     - Resilience (or application orchestration policies) is responsible for managing backoff, jitter, and retries.

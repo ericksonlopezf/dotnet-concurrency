@@ -21,7 +21,7 @@ public static class OptimisticUpdateBuilder
     /// <param name="tenantColumn">The optional name of the tenant isolation column.</param>
     /// <param name="tenantParam">The optional name of the tenant isolation parameter.</param>
     /// <returns>A generated SQL UPDATE statement containing optimistic concurrency predicates.</returns>
-    /// <exception cref="ArgumentException"><paramref name="tableName"/>, <paramref name="setClauses"/>, <paramref name="idColumn"/>, or <paramref name="versionColumn"/> is <see langword="null"/> or whitespace or contains invalid identifier characters</exception>
+    /// <exception cref="ArgumentException"><paramref name="tableName"/>, <paramref name="setClauses"/>, <paramref name="idColumn"/>, <paramref name="versionColumn"/>, or any non-<see langword="null"/> <paramref name="tenantColumn"/> / <paramref name="tenantParam"/> is whitespace or contains invalid identifier characters, or <paramref name="tenantParam"/> is specified when <paramref name="tenantColumn"/> is <see langword="null"/>.</exception>
     public static string BuildVersionedUpdate(
         string tableName,
         string setClauses,
@@ -39,12 +39,16 @@ public static class OptimisticUpdateBuilder
         ValidateIdentifier(idParam, nameof(idParam));
         ValidateIdentifier(versionParam, nameof(versionParam));
 
-        if (!string.IsNullOrWhiteSpace(tenantColumn))
+        if (tenantColumn is not null)
         {
             ValidateIdentifier(tenantColumn, nameof(tenantColumn));
         }
+        else if (tenantParam is not null)
+        {
+            throw new ArgumentException("Tenant parameter cannot be specified when tenantColumn is null.", nameof(tenantParam));
+        }
 
-        if (!string.IsNullOrWhiteSpace(tenantParam))
+        if (tenantParam is not null)
         {
             ValidateIdentifier(tenantParam, nameof(tenantParam));
         }
@@ -55,9 +59,9 @@ public static class OptimisticUpdateBuilder
         sb.Append(", ").Append(versionColumn).Append(" = ").Append(versionColumn).Append(" + 1");
         sb.Append(" WHERE ").Append(idColumn).Append(" = @").Append(idParam);
 
-        if (!string.IsNullOrWhiteSpace(tenantColumn))
+        if (tenantColumn is not null)
         {
-            string tp = string.IsNullOrWhiteSpace(tenantParam) ? "TenantId" : tenantParam;
+            string tp = tenantParam ?? "TenantId";
             sb.Append(" AND ").Append(tenantColumn).Append(" = @").Append(tp);
         }
 

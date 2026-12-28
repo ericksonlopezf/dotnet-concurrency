@@ -1,3 +1,4 @@
+# Copyright © Erickson Lopez. MIT License.
 # Top-most EditorConfig file
 root = true
 
@@ -68,6 +69,15 @@ dotnet_naming_symbols.instance_field_symbols.applicable_accessibilities = privat
 dotnet_naming_style.camel_case_with_underscore.required_prefix = _
 dotnet_naming_style.camel_case_with_underscore.capitalization = camel_case
 
+# Constant fields must be PascalCase
+dotnet_naming_rule.const_fields_should_be_pascal_case.symbols = const_field_symbols
+dotnet_naming_rule.const_fields_should_be_pascal_case.style = pascal_case
+dotnet_naming_rule.const_fields_should_be_pascal_case.severity = warning
+
+dotnet_naming_symbols.const_field_symbols.applicable_kinds = field
+dotnet_naming_symbols.const_field_symbols.applicable_accessibilities = *
+dotnet_naming_symbols.const_field_symbols.required_modifiers = const
+
 # Static private/internal fields must start with 's_'
 dotnet_naming_rule.static_fields_should_be_camel_case_with_s_underscore.symbols = static_field_symbols
 dotnet_naming_rule.static_fields_should_be_camel_case_with_s_underscore.style = camel_case_with_s_underscore
@@ -106,23 +116,35 @@ dotnet_diagnostic.CA1852.severity = warning
 dotnet_diagnostic.CA1305.severity = warning
 dotnet_diagnostic.xUnit1051.severity = warning
 
-# Test Projects Scoped Overrides (Allow BDD method names with underscores and relax XML docs)
+# [src/**.cs] section: Strict XML documentation and public API naming
+[src/**.cs]
+dotnet_diagnostic.CS1591.severity = error
+dotnet_diagnostic.IDE1006.severity = warning
+dotnet_diagnostic.CA1707.severity = warning
+dotnet_diagnostic.CA1852.severity = warning
+dotnet_diagnostic.CA1305.severity = warning
+
+# Test Projects Scoped Overrides (Allow ADR-038 Method_Scenario_Result naming and relax XML docs)
 [tests/**/*.cs]
-dotnet_diagnostic.CA1707.severity = suggestion
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CS1591.severity = none
-dotnet_diagnostic.CA1852.severity = suggestion
-dotnet_diagnostic.CA1305.severity = suggestion
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.xUnit1051.severity = suggestion
 
 # Benchmarks Scoped Overrides
 [benchmarks/**/*.cs]
-dotnet_diagnostic.CA1707.severity = suggestion
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CS1591.severity = none
-dotnet_diagnostic.CA1852.severity = suggestion
-dotnet_diagnostic.CA1305.severity = suggestion
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1305.severity = none
 
 # Showcase Samples Scoped Overrides
 [samples/**/*.cs]
-dotnet_diagnostic.CA1707.severity = suggestion
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CS1591.severity = none
-dotnet_diagnostic.CA1852.severity = suggestion
-dotnet_diagnostic.CA1305.severity = suggestion
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1305.severity = none

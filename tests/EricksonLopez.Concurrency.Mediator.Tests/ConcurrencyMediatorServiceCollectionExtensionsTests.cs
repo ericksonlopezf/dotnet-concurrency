@@ -34,5 +34,22 @@ public sealed class ConcurrencyMediatorServiceCollectionExtensionsTests
 
         act.Should().Throw<ArgumentNullException>()
             .WithParameterName("services");
+
+        Action actClosed = () => nullServices.AddConcurrencyMediatorBehavior<SampleRequest, string>();
+        actClosed.Should().Throw<ArgumentNullException>()
+            .WithParameterName("services");
     }
+
+    [Fact]
+    public void AddConcurrencyMediatorBehavior_ClosedGeneric_ShouldBeIdempotent()
+    {
+        var services = new ServiceCollection();
+        services.AddConcurrencyMediatorBehavior<SampleRequest, string>();
+        services.AddConcurrencyMediatorBehavior<SampleRequest, string>();
+
+        using ServiceProvider sp = services.BuildServiceProvider();
+        sp.GetServices<IPipelineBehavior<SampleRequest, string>>().Should().ContainSingle();
+    }
+
+    private sealed record SampleRequest : IRequest<string>;
 }

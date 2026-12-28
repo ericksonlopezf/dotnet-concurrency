@@ -11,48 +11,48 @@
       "ZeroAlloc": true
     },
     "CheckerCheckVersion": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
+      "MeanNs": 25.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
     },
     "CheckerCheckToken": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
+      "MeanNs": 25.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
     },
     "ControllerExecuteCasAsync": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "MeanNs": 750.0,
+      "AllocatedBytes": 584,
       "ZeroAlloc": false
     },
     "ResultConversion": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
+      "MeanNs": 25.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
     },
     "ResolveTransientConflictWithMerge": {
       "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "AllocatedBytes": 224,
       "ZeroAlloc": false
     },
     "RejectFatalConflictImmediately": {
       "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "AllocatedBytes": 216,
       "ZeroAlloc": false
     },
     "SingleWorkerUncontendedCas": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "MeanNs": 750.0,
+      "AllocatedBytes": 632,
       "ZeroAlloc": false
     },
     "ParallelContentionFourWorkers": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "MeanNs": 6500.0,
+      "AllocatedBytes": 6724,
       "ZeroAlloc": false
     },
     "VersionPreconditionMismatchEvaluation": {
       "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "AllocatedBytes": 568,
       "ZeroAlloc": false
     },
     "CreateStructVersion": {
@@ -66,9 +66,9 @@
       "ZeroAlloc": true
     },
     "CreateExpectedVersionSpecific": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
+      "MeanNs": 25.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
     },
     "TryParseSpanVersion": {
       "MeanNs": 25.0,
@@ -76,24 +76,24 @@
       "ZeroAlloc": true
     },
     "TryParseStringVersion": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
+      "MeanNs": 25.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
     },
     "FormatVersionToString": {
       "MeanNs": 150.0,
-      "AllocatedBytes": 32,
+      "AllocatedBytes": 48,
       "ZeroAlloc": false
     },
     "CompareTokensValueEquality": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
+      "MeanNs": 25.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
     },
     "CheckExpectedMatchesActual": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
+      "MeanNs": 25.0,
+      "AllocatedBytes": 0,
+      "ZeroAlloc": true
     }
   }
 }

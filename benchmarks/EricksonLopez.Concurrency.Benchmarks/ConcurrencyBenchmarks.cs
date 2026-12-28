@@ -10,11 +10,13 @@ using EricksonLopez.Result;
 namespace EricksonLopez.Concurrency.Benchmarks;
 
 [MemoryDiagnoser]
-public sealed class ConcurrencyBenchmarks : System.IDisposable
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "BenchmarkDotNet disposes resources via [GlobalCleanup] and requires unsealed benchmark classes.")]
+public class ConcurrencyBenchmarks
 {
-    public sealed class BenchEntity : IVersionedEntity
+    public sealed class BenchEntity : IMutableVersionedEntity
     {
         public string Id { get; init; } = "bench_1";
+
         public long Version { get; set; } = 10;
     }
 
@@ -49,12 +51,16 @@ public sealed class ConcurrencyBenchmarks : System.IDisposable
     {
         return await _controller.ExecuteCasAsync(
             _entity,
-            _expectedVersion,
+            ExpectedVersion.Specific(_entity.Version),
             "bench_1",
-            (ent, ct) => ValueTask.FromResult(ent),
+            static (ent, _) => ValueTask.FromResult(ent),
             CancellationToken.None);
     }
 
+    /// <summary>
+    /// Converts compare-and-swap results to domain result representations.
+    /// </summary>
+    /// <returns>A domain <see cref="Result{T}"/> containing the updated entity or failure metadata.</returns>
     [Benchmark]
     public Result<BenchEntity> ResultConversion()
     {
@@ -62,9 +68,9 @@ public sealed class ConcurrencyBenchmarks : System.IDisposable
         return cas.ToResult();
     }
 
-    public void Dispose()
+    [GlobalCleanup]
+    public void Cleanup()
     {
         _controller.Dispose();
-        System.GC.SuppressFinalize(this);
     }
 }
