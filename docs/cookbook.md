@@ -383,7 +383,7 @@ public static void ConfigureServices(IServiceCollection services)
 {
     services.AddEricksonLopezConcurrency();
     services.AddConcurrencyMediatorBehavior();
-    services.AddMediator();
+    services.AddEricksonLopezMediator();
 }
 ```
 

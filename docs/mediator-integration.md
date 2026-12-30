@@ -46,13 +46,12 @@ flowchart TD
 ## 3. Dependency Injection Registration
 
 ```csharp
-services.AddMediator(cfg =>
-{
-    // Register standard mediator handlers
-});
+services.AddEricksonLopezMediator();
 
 // Register concurrency pipeline behavior
 services.AddConcurrencyMediatorBehavior();
+// Or closed-generic for Native AOT value-type responses (Result<T>):
+// services.AddConcurrencyMediatorBehavior<UpdateCustomerBalanceCommand, Result<CustomerDto>>();
 ```
 
 ---

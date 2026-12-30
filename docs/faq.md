@@ -32,8 +32,8 @@ It eliminates **Lost Updates (silent overwrites)** and **Time-Of-Check to Time-O
 ### How is the Zero-Allocation (0 bytes on heap) guarantee achieved?
 Foundational primitives (`ConcurrencyVersion`, `ExpectedVersion`, `ActualVersion`, `ConcurrencyToken`) are implemented as 64-bit stack-allocated `readonly record struct` value types. They produce 0 heap allocations during comparisons on hot paths (`OptimisticConcurrencyChecker`), entirely avoiding Gen 0/1 garbage collection overhead.
 
-### Is the ecosystem 100% compatible with Native AOT on .NET 10?
-Yes. All packages enforce `<IsAotCompatible>true</IsAotCompatible>` and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>`. The codebase uses zero dynamic runtime code generation (`Reflection.Emit`) and no unannotated reflection on execution paths, as validated by the automated `EricksonLopez.Concurrency.AotSmokeTest` suite in CI.
+### Is the ecosystem compatible with Native AOT on .NET 10?
+Yes across **12 of 13 packages** (`IsAotCompatible=true`, `EnableTrimAnalyzer=true`), validated by `EricksonLopez.Concurrency.AotSmokeTest` with `PublishAot=true` in CI. The sole exception is `EricksonLopez.Concurrency.Dapper`, which is **Partial Native AOT** because `Dapper 2.1.100` relies on runtime `System.Reflection.Emit.DynamicMethod` inside `SqlMapper`.
 
 ---
 
@@ -45,7 +45,7 @@ Yes. All packages enforce `<IsAotCompatible>true</IsAotCompatible>` and `<Enable
 | **Mechanism** | Change Tracker in memory, dynamic entity proxies | Zero-allocation value structs, Dapper, native CAS |
 | **Allocation Profile** | High (entity tracking graph, snapshot allocations) | **0 bytes** on verification hot paths |
 | **Latency** | Microseconds to milliseconds | Sub-nanosecond (`0.5336 ns` on `CheckVersion`, `22.8653 ns` / `64 B` polymorphic `CheckToken`) |
-| **Native AOT** | Complex configuration, partial trimming support | **100% Native AOT** by design |
+| **Native AOT** | Complex configuration, partial trimming support | **12/13 Full Native AOT** (`Dapper` `Partial` via `Reflection.Emit`) |
 | **Database Dialects** | Generic `DbUpdateConcurrencyException` | Granular error taxonomy for 6 engines (Postgres, SQL Server, MySQL, MariaDB, Oracle, SQLite) |
 
 ---

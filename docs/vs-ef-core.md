@@ -14,7 +14,7 @@ This document outlines the differences between `EricksonLopez.Concurrency` and t
 | **Retryability Classification** | None (Caller must parse provider inner exceptions) | **5 first-class classifications** (`Transient`, `Retryable`, `StaleState`, `NonRetryable`, `Fatal`) |
 | **In-Memory Pre-Persistence CAS** | Not supported | **Built-in** `ExecuteCasAsync<TEntity>` |
 | **Multi-Engine Native Tokens** | SQL Server `[Timestamp]`, PostgreSQL `xmin` | PostgreSQL `xmin`, SQL Server `RowVersion`, Oracle `ORA_ROWSCN`, MySQL, MariaDB, SQLite |
-| **Native AOT Trimming** | Partial / complex configuration | **100% Native AOT Trimming Safe** (`TreatWarningsAsErrors=true`) |
+| **Native AOT Trimming** | Partial / complex configuration | **12/13 Full Native AOT Safe** (`Dapper` `Partial` via `Reflection.Emit`; `TreatWarningsAsErrors=true`) |
 | **OpenTelemetry Instrumentation** | General EF Core diagnostic listener | **Dedicated Concurrency Meters & Spans** (`concurrency.conflicts`, `concurrency.merges`, `concurrency.duration`) |
 
 ---

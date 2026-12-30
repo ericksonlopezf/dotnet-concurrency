@@ -8,7 +8,7 @@
 
 ## 2. BenchmarkDotNet Results
 
-> **Environment:** `BenchmarkDotNet v0.15.8`, Linux Ubuntu 24.04.5 LTS (Noble Numbat), AMD EPYC 7763 3.15 GHz (4 logical, 2 physical cores), `.NET SDK 10.0.401` / `.NET 10.0.12` (`X64 RyuJIT x86-64-v3`). Measured outputs are stored in `benchmarks/results/results/*-report-github.md`.
+> **Environment:** `BenchmarkDotNet v0.15.8`, Linux Ubuntu 24.04.5 LTS (Noble Numbat), AMD EPYC 7763 3.15 GHz (4 logical, 2 physical cores), `.NET SDK 10.0.401` / `.NET 10.0.12` (`X64 RyuJIT x86-64-v3`). Measured outputs are stored in `benchmarks/results/results/*-report-github.md`. Note: `.NET 8.0` and `.NET 9.0` jobs in those archived report files show `NA` because multi-targeting for `.NET 8`/`9` was removed in `v3.0.0` (`BC-020`), and `benchmarks/results/baseline.json` defines regression gate ceilings rather than measured latencies. *(Alias of [docs/performance.md](performance.md)).*
 
 | Benchmark Operation | Mean | StdDev | Gen0 | Allocated | Notes |
 |---|---:|---:|---:|---:|---|

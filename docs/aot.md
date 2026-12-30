@@ -7,7 +7,7 @@
 
 ## 1. Native AOT & Trimming Mandate
 
-`EricksonLopez.Concurrency` is designed from the ground up to be **100% Native AOT Compatible** on .NET 10.
+`EricksonLopez.Concurrency` is architected for **Native AOT compatibility** on .NET 10 (`12/13` packages are Full Native AOT compatible, while `EricksonLopez.Concurrency.Dapper` is `Partial` AOT due to `Dapper 2.1.100` runtime `Reflection.Emit`).
 
 The following properties are configured in `Directory.Build.props` and apply to all source projects:
 
